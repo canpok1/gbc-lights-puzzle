@@ -289,6 +289,28 @@ static void test_save_format(void)
     CHECK(!save_valid(&d), "erased RAM is invalid");
 }
 
+static void test_save_pick(void)
+{
+    SaveData a, b, bad;
+    save_reset(&a);
+    save_reset(&b);
+    memset(&bad, 0xFF, sizeof bad);
+    CHECK(save_pick(&bad, &bad) == SAVE_NONE, "both invalid");
+    CHECK(save_pick(&a, &bad) == 0 && save_pick(&bad, &b) == 1, "only one valid");
+    a.generation = 4;
+    b.generation = 5;
+    save_seal(&a);
+    save_seal(&b);
+    CHECK(save_pick(&a, &b) == 1 && save_pick(&b, &a) == 0, "newer generation wins");
+    a.generation = 255;
+    b.generation = 0;
+    save_seal(&a);
+    save_seal(&b);
+    CHECK(save_pick(&a, &b) == 1, "generation wraps around");
+    b.sum++;
+    CHECK(save_pick(&a, &b) == 0, "half-written newer slot is ignored");
+}
+
 int main(void)
 {
     srand(12345);
@@ -304,6 +326,7 @@ int main(void)
     test_levels();
     test_records();
     test_save_format();
+    test_save_pick();
     if (failures) {
         printf("%d failure(s)\n", failures);
         return 1;

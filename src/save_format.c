@@ -20,6 +20,7 @@ void save_reset(SaveData *d)
         d->magic[i] = magic[i];
     }
     d->version = SAVE_VERSION;
+    d->generation = 0;
     progress_init(&d->progress);
     for (i = 0; i != RECORD_COUNT; i++) {
         d->endless[i] = 0;
@@ -42,4 +43,22 @@ uint8_t save_valid(const SaveData *d)
         }
     }
     return d->version == SAVE_VERSION && d->sum == checksum(d);
+}
+
+uint8_t save_pick(const SaveData *slot0, const SaveData *slot1)
+{
+    uint8_t ok0 = save_valid(slot0);
+    uint8_t ok1 = save_valid(slot1);
+    if (ok0 && ok1) {
+        /* 一周しても比べられるよう、差が 128 未満なら slot1 のほうが新しいとする */
+        uint8_t diff = slot1->generation - slot0->generation;
+        return (diff != 0 && diff < 128) ? 1 : 0;
+    }
+    if (ok0) {
+        return 0;
+    }
+    if (ok1) {
+        return 1;
+    }
+    return SAVE_NONE;
 }
