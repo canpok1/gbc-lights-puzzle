@@ -21,6 +21,12 @@ void gfx_text(uint8_t x, uint8_t y, const char *s, uint8_t pal);
 void gfx_number(uint8_t x, uint8_t y, uint16_t value, uint8_t width, uint8_t pal);
 /* 盤を画面の真ん中に描く。 */
 void gfx_board_draw(const Board *b);
+/* (x, y) を押すと色が変わるマス（そこと上下左右）の真ん中に、次の色の丸を出す。
+   前に出していた丸は消す。 */
+void gfx_preview(uint8_t x, uint8_t y);
+void gfx_preview_hide(void);
+/* 色の順番（赤>緑>青>赤）を、タイル (tx, ty) から横に7タイルで描く。 */
+void gfx_color_order(uint8_t tx, uint8_t ty);
 /* 盤の色だけを描き直す。 */
 void gfx_board_colors(const Board *b);
 /* 盤とは別に、タイルの位置 (tx, ty) に色 color のマスを1つ描く（タイトル用）。 */

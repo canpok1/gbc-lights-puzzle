@@ -2,6 +2,8 @@
 #include "menu.h"
 #include "gfx.h"
 #include "input.h"
+#include "music.h"
+#include "sound.h"
 
 #define MENU_TOP 6
 
@@ -9,6 +11,7 @@ uint8_t menu_choose(const char *title, const char *const *items, uint8_t count, 
 {
     uint8_t sel = start;
     uint8_t i, keys;
+    music_play(MUSIC_TITLE);
     gfx_clear();
     gfx_text(1, 1, title, PAL_ACCENT);
     gfx_text(0, 17, allow_back ? "A:SELECT  B:BACK" : "A:SELECT", PAL_TEXT);
@@ -24,6 +27,7 @@ uint8_t menu_choose(const char *title, const char *const *items, uint8_t count, 
             keys = input_update();
         } while (keys == 0);
         if (keys & (J_A | J_START)) {
+            sound_select();
             return sel;
         }
         if ((keys & J_B) && allow_back) {
@@ -31,9 +35,11 @@ uint8_t menu_choose(const char *title, const char *const *items, uint8_t count, 
         }
         if ((keys & J_UP) && sel != 0) {
             sel--;
+            sound_move();
         }
         if ((keys & J_DOWN) && sel + 1 != count) {
             sel++;
+            sound_move();
         }
     }
 }
@@ -63,6 +69,7 @@ uint8_t stage_select(const Progress *p, uint8_t start)
     uint8_t sel = start;
     uint8_t w, s, keys;
 
+    music_play(MUSIC_TITLE);
     gfx_clear();
     gfx_text(1, 0, "STAGE SELECT", PAL_ACCENT);
     for (w = 0; w != WORLD_COUNT; w++) {
@@ -87,6 +94,7 @@ uint8_t stage_select(const Progress *p, uint8_t start)
             keys = input_update();
         } while (keys == 0);
         if (keys & (J_A | J_START)) {
+            sound_select();
             return sel;
         }
         if (keys & (J_B | J_SELECT)) {
@@ -106,6 +114,9 @@ uint8_t stage_select(const Progress *p, uint8_t start)
         }
         if ((keys & J_DOWN) && w + 1 != WORLD_COUNT && progress_world_open(p, w + 1)) {
             w++;
+        }
+        if (w * STAGES_PER_WORLD + s != sel) {
+            sound_move();
         }
         sel = w * STAGES_PER_WORLD + s;
     }
