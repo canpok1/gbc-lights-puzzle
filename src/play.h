@@ -11,12 +11,12 @@ typedef struct {
     uint8_t min_moves;    /* 最短手数 */
     uint8_t allow_undo;   /* B で戻せるか */
     uint8_t move_limit;   /* 押した回数がこれに達して揃わなければ失敗。0 なら制限なし。
-                             B で戻しても START でやり直しても、押した回数は減らない */
+                             B で戻しても RESET でやり直しても、押した回数は減らない */
 } PlayConfig;
 
 #define PLAY_CLEAR 0   /* 揃えた */
 #define PLAY_FAIL 1    /* 手数の制限を超えた */
-#define PLAY_QUIT 2    /* SELECT でやめた */
+#define PLAY_QUIT 2    /* ポーズメニューの QUIT でやめた */
 
 /* 面を遊び、結果を返す。moves に使った手数を書く。 */
 uint8_t play_run(const PlayConfig *cfg, uint16_t *moves);

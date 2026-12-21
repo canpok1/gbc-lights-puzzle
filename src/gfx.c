@@ -175,14 +175,51 @@ void gfx_preview_hide(void)
     }
 }
 
+static const uint8_t order_pals[7] = {PAL_CELL, PAL_TEXT, PAL_CELL + 1, PAL_TEXT, PAL_CELL + 2, PAL_TEXT, PAL_CELL};
+static const uint8_t order_tiles[7] = {TILE_SWATCH, '>', TILE_SWATCH, '>', TILE_SWATCH, '>', TILE_SWATCH};
+
 void gfx_color_order(uint8_t tx, uint8_t ty)
 {
-    static const uint8_t pals[7] = {PAL_CELL, PAL_TEXT, PAL_CELL + 1, PAL_TEXT, PAL_CELL + 2, PAL_TEXT, PAL_CELL};
-    static const uint8_t tiles[7] = {TILE_SWATCH, '>', TILE_SWATCH, '>', TILE_SWATCH, '>', TILE_SWATCH};
     VBK_REG = VBK_ATTRIBUTES;
-    set_bkg_tiles(tx, ty, 7, 1, pals);
+    set_bkg_tiles(tx, ty, 7, 1, order_pals);
     VBK_REG = VBK_TILES;
-    set_bkg_tiles(tx, ty, 7, 1, tiles);
+    set_bkg_tiles(tx, ty, 7, 1, order_tiles);
+}
+
+void gfx_win_open(uint8_t top)
+{
+    VBK_REG = VBK_ATTRIBUTES;
+    fill_win_rect(0, 0, SCREEN_W, SCREEN_H, PAL_TEXT);
+    VBK_REG = VBK_TILES;
+    fill_win_rect(0, 0, SCREEN_W, SCREEN_H, TILE_SPACE);
+    /* ウィンドウの左上は (WX - 7, WY) に出る */
+    move_win(7, top * 8);
+    SHOW_WIN;
+}
+
+void gfx_win_close(void)
+{
+    HIDE_WIN;
+}
+
+void gfx_win_text(uint8_t x, uint8_t y, const char *s, uint8_t pal)
+{
+    uint8_t len = 0;
+    while (s[len] != 0) {
+        len++;
+    }
+    VBK_REG = VBK_ATTRIBUTES;
+    fill_win_rect(x, y, len, 1, pal);
+    VBK_REG = VBK_TILES;
+    set_win_tiles(x, y, len, 1, (const uint8_t *)s);
+}
+
+void gfx_win_color_order(uint8_t tx, uint8_t ty)
+{
+    VBK_REG = VBK_ATTRIBUTES;
+    set_win_tiles(tx, ty, 7, 1, order_pals);
+    VBK_REG = VBK_TILES;
+    set_win_tiles(tx, ty, 7, 1, order_tiles);
 }
 
 void gfx_board_colors(const Board *b)
