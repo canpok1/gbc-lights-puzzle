@@ -10,6 +10,7 @@
 #include "../src/progress.h"
 #include "../src/stages.h"
 #include "../src/levels.h"
+#include "../src/save_format.h"
 
 static int failures = 0;
 
@@ -266,6 +267,50 @@ static void test_records(void)
     CHECK(top[0] == 9 && top[1] == 5 && top[2] == 4, "order after third");
 }
 
+static void test_save_format(void)
+{
+    SaveData d;
+    save_reset(&d);
+    CHECK(save_valid(&d), "fresh save is valid");
+    CHECK(progress_star_count(&d.progress) == 0 && d.endless[0] == 0, "fresh save is empty");
+    progress_clear(&d.progress, 3, 1);
+    d.challenge[0] = 7;
+    CHECK(!save_valid(&d), "changed without seal is invalid");
+    save_seal(&d);
+    CHECK(save_valid(&d), "sealed save is valid");
+    d.magic[0] = 'X';
+    save_seal(&d);
+    CHECK(!save_valid(&d), "wrong magic is invalid");
+    save_reset(&d);
+    d.version = SAVE_VERSION + 1;
+    save_seal(&d);
+    CHECK(!save_valid(&d), "other version is invalid");
+    memset(&d, 0xFF, sizeof d);
+    CHECK(!save_valid(&d), "erased RAM is invalid");
+}
+
+static void test_save_pick(void)
+{
+    SaveData a, b, bad;
+    save_reset(&a);
+    save_reset(&b);
+    memset(&bad, 0xFF, sizeof bad);
+    CHECK(save_pick(&bad, &bad) == SAVE_NONE, "both invalid");
+    CHECK(save_pick(&a, &bad) == 0 && save_pick(&bad, &b) == 1, "only one valid");
+    a.generation = 4;
+    b.generation = 5;
+    save_seal(&a);
+    save_seal(&b);
+    CHECK(save_pick(&a, &b) == 1 && save_pick(&b, &a) == 0, "newer generation wins");
+    a.generation = 255;
+    b.generation = 0;
+    save_seal(&a);
+    save_seal(&b);
+    CHECK(save_pick(&a, &b) == 1, "generation wraps around");
+    b.sum++;
+    CHECK(save_pick(&a, &b) == 0, "half-written newer slot is ignored");
+}
+
 int main(void)
 {
     srand(12345);
@@ -280,6 +325,8 @@ int main(void)
     test_progress();
     test_levels();
     test_records();
+    test_save_format();
+    test_save_pick();
     if (failures) {
         printf("%d failure(s)\n", failures);
         return 1;

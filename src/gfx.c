@@ -129,6 +129,17 @@ void gfx_board_colors(const Board *b)
     VBK_REG = VBK_TILES;
 }
 
+void gfx_cell(uint8_t tx, uint8_t ty, uint8_t color)
+{
+    static const uint8_t top[2] = {TILE_CELL, TILE_CELL + 1};
+    static const uint8_t bottom[2] = {TILE_CELL + 2, TILE_CELL + 3};
+    VBK_REG = VBK_ATTRIBUTES;
+    fill_bkg_rect(tx, ty, 2, 2, PAL_CELL + color);
+    VBK_REG = VBK_TILES;
+    set_bkg_tiles(tx, ty, 2, 1, top);
+    set_bkg_tiles(tx, ty + 1, 2, 1, bottom);
+}
+
 void gfx_cursor(uint8_t x, uint8_t y)
 {
     /* スプライトの座標は画面の左上が (8, 16)。 */

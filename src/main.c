@@ -8,9 +8,10 @@
 #include "progress.h"
 #include "puzzle.h"
 #include "rng.h"
+#include "save.h"
+#include "sound.h"
 #include "stages.h"
 
-static Progress progress;
 
 static void run_stages(void)
 {
@@ -19,7 +20,7 @@ static void run_stages(void)
     uint16_t moves;
     uint8_t stage = 0;
     for (;;) {
-        stage = stage_select(&progress, stage);
+        stage = stage_select(&save.progress, stage);
         if (stage == MENU_BACK) {
             return;
         }
@@ -41,18 +42,17 @@ static void run_stages(void)
         cfg.allow_undo = 1;
         cfg.move_limit = 0;
         if (play_run(&cfg, &moves) == PLAY_CLEAR) {
-            progress_clear(&progress, stage, moves <= cfg.min_moves);
+            progress_clear(&save.progress, stage, moves <= cfg.min_moves);
+            save_write();
             /* 次の面へカーソルを進める（次のワールドが開いていなければそのまま） */
             if (stage + 1 != STAGE_COUNT &&
-                progress_world_open(&progress, (stage + 1) / STAGES_PER_WORLD)) {
+                progress_world_open(&save.progress, (stage + 1) / STAGES_PER_WORLD)) {
                 stage++;
             }
         }
     }
 }
 
-static uint16_t endless_records[RECORD_COUNT];
-static uint16_t challenge_records[RECORD_COUNT];
 
 /* buf の pos 文字目から value を書き、終わりに 0 を置く。 */
 static void put_number(char *buf, uint8_t pos, uint16_t value)
@@ -100,7 +100,7 @@ static void run_endless(uint8_t challenge)
 {
     static char title[16];
     const char *name = challenge ? "CHALLENGE" : "ENDLESS";
-    uint16_t *records = challenge ? challenge_records : endless_records;
+    uint16_t *records = challenge ? save.challenge : save.endless;
     PlayConfig cfg;
     Level level;
     uint16_t moves;
@@ -126,7 +126,35 @@ static void run_endless(uint8_t challenge)
         }
         break;
     }
-    show_result(name, number - 1, records, records_add(records, number - 1));
+    i = records_add(records, number - 1);
+    if (i != RECORD_NONE) {
+        save_write();
+    }
+    show_result(name, number - 1, records, i);
+}
+
+/* タイトル画面。START か A で戻る。押したときの時刻で乱数の種を決める。 */
+static void title_screen(void)
+{
+    uint8_t i;
+    gfx_clear();
+    for (i = 0; i != 6; i++) {
+        gfx_cell(4 + i * 2, 2, i % COLOR_COUNT);
+    }
+    gfx_text(4, 6, "LIGHTS PUZZLE", PAL_ACCENT);
+    gfx_text(3, 9, "STARS", PAL_TEXT);
+    gfx_number(13, 9, progress_star_count(&save.progress), 2, PAL_TEXT);
+    gfx_text(15, 9, "/24", PAL_TEXT);
+    gfx_text(3, 10, "ENDLESS", PAL_TEXT);
+    gfx_number(13, 10, save.endless[0], 4, PAL_TEXT);
+    gfx_text(3, 11, "CHALLENGE", PAL_TEXT);
+    gfx_number(13, 11, save.challenge[0], 4, PAL_TEXT);
+    gfx_text(5, 14, "PRESS START", PAL_TEXT);
+    input_reset();
+    while ((input_update() & (J_START | J_A)) == 0) {
+        wait_vbl_done();
+    }
+    rng_seed(rng_next() ^ sys_time ^ ((uint16_t)DIV_REG << 8));
 }
 
 void main(void)
@@ -135,13 +163,17 @@ void main(void)
     uint8_t mode = 0;
 
     cpu_fast();
+    sound_init();
     gfx_init();
-    rng_seed(DIV_REG);
-    progress_init(&progress);
+    save_load();
 
+    title_screen();
     for (;;) {
-        mode = menu_choose("LIGHTS PUZZLE", modes, 3, mode, 0);
-        if (mode == 0) {
+        mode = menu_choose("LIGHTS PUZZLE", modes, 3, mode, 1);
+        if (mode == MENU_BACK) {
+            mode = 0;
+            title_screen();
+        } else if (mode == 0) {
             run_stages();
         } else {
             run_endless(mode == 2);

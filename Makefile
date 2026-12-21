@@ -13,7 +13,7 @@ LCCFLAGS = -Wa-l -Wl-m
 LINKFLAGS = -Wm-yC -Wm-yt0x1B -Wm-ya1 -Wm-yn"LIGHTS3"
 
 # パソコンで動かすテストに入れる、GB に依存しないファイル
-LOGIC_SRCS = src/board.c src/solver.c src/rng.c src/puzzle.c src/progress.c src/stages.c src/stage_table.c src/stages_data.c src/levels.c
+LOGIC_SRCS = src/board.c src/solver.c src/rng.c src/puzzle.c src/progress.c src/stages.c src/stage_table.c src/stages_data.c src/levels.c src/save_format.c
 
 .PHONY: all test clean stages
 
