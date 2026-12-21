@@ -13,9 +13,9 @@ LCCFLAGS = -Wa-l -Wl-m
 LINKFLAGS = -Wm-yC -Wm-yt0x1B -Wm-ya1 -Wm-yn"LIGHTS3"
 
 # パソコンで動かすテストに入れる、GB に依存しないファイル
-LOGIC_SRCS = src/board.c src/solver.c src/rng.c src/puzzle.c
+LOGIC_SRCS = src/board.c src/solver.c src/rng.c src/puzzle.c src/progress.c src/stages.c src/stage_table.c src/stages_data.c
 
-.PHONY: all test clean
+.PHONY: all test clean stages
 
 all: $(ROM)
 
@@ -33,6 +33,11 @@ build/test_logic: tests/test_logic.c $(LOGIC_SRCS) src/*.h | build
 
 test: build/test_logic
 	./build/test_logic
+
+# ステージの盤（src/stages_data.c）を作り直す。src/stage_table.c の手数を変えたときに使う
+stages: | build
+	cc -O2 -Wall -Wextra -Werror -o build/gen_stages tools/gen_stages.c src/board.c src/solver.c src/rng.c src/puzzle.c src/stage_table.c
+	./build/gen_stages > src/stages_data.c
 
 clean:
 	rm -rf build
