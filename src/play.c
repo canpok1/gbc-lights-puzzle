@@ -48,6 +48,7 @@ static void wait_a(void)
 #define PAUSE_CONTINUE 0
 #define PAUSE_RESET 1
 #define PAUSE_QUIT 2
+#define GOAL_CYCLE_FRAMES 60  /* 「どの色でも」の GOAL の色を変える間隔（約1秒） */
 #define PAUSE_TOP 3  /* ポーズメニューで覆う最初の行（上の3行は面の名前と手数のまま見せる） */
 
 /* START で開くポーズメニュー。操作方法と色の順番を出し、続ける・やり直す・やめるを選ばせる。
@@ -61,13 +62,12 @@ static uint8_t pause_menu(const PlayConfig *cfg)
     gfx_cursor_hide();
     gfx_win_open(PAUSE_TOP);
     gfx_win_text(7, 0, "PAUSE", PAL_ACCENT);
-    gfx_win_text(1, 6, cfg->target != NULL ? "GOAL: MATCH PATTERN" : "GOAL: ALL ONE COLOR", PAL_ACCENT);
-    gfx_win_text(1, 7, "DOT : COLOR AFTER A", PAL_TEXT);
-    gfx_win_text(1, 9, "CONTROLS", PAL_TEXT);
-    gfx_win_text(2, 10, "+PAD  MOVE", PAL_TEXT);
-    gfx_win_text(2, 11, "A     PUSH", PAL_TEXT);
-    gfx_win_text(2, 12, cfg->allow_undo ? "B     UNDO" : "B     -", PAL_TEXT);
-    gfx_win_text(2, 13, "START MENU", PAL_TEXT);
+    gfx_win_text(1, 6, "DOT : COLOR AFTER A", PAL_TEXT);
+    gfx_win_text(1, 8, "CONTROLS", PAL_TEXT);
+    gfx_win_text(2, 9, "+PAD  MOVE", PAL_TEXT);
+    gfx_win_text(2, 10, "A     PUSH", PAL_TEXT);
+    gfx_win_text(2, 11, cfg->allow_undo ? "B     UNDO" : "B     -", PAL_TEXT);
+    gfx_win_text(2, 12, "START MENU", PAL_TEXT);
     gfx_win_text(1, 14, "COLORS", PAL_TEXT);
     gfx_win_color_order(8, 14);
     input_reset();
@@ -108,6 +108,8 @@ uint8_t play_run(const PlayConfig *cfg, uint16_t *moves)
 {
     uint8_t n = cfg->start.n;
     uint8_t keys;
+    uint8_t goal_color = 0;  /* 目標が「どの色でも」のとき、GOAL に今見せている色 */
+    uint8_t goal_timer = 0;
 
     music_play(MUSIC_PLAY);
     gfx_clear();
@@ -133,6 +135,11 @@ uint8_t play_run(const PlayConfig *cfg, uint16_t *moves)
     for (;;) {
         wait_vbl_done();
         keys = input_update();
+        if (cfg->target == NULL && ++goal_timer == GOAL_CYCLE_FRAMES) {
+            goal_timer = 0;
+            goal_color = goal_color == 2 ? 0 : goal_color + 1;
+            gfx_goal_any(goal_color);
+        }
 
         if (keys & J_START) {
             uint8_t choice = pause_menu(cfg);
@@ -184,6 +191,9 @@ uint8_t play_run(const PlayConfig *cfg, uint16_t *moves)
             if (cfg->target != NULL ? board_equals(&board, cfg->target) : board_solved(&board)) {
                 gfx_cursor_hide();
                 gfx_preview_hide();
+                if (cfg->target == NULL) {
+                    gfx_goal_any(board.cell[0]);  /* そろえた色で GOAL を止める */
+                }
                 sound_clear();
                 if (*moves <= cfg->min_moves) {
                     gfx_text(2, MSG_ROW, "PERFECT!  A:NEXT", PAL_ACCENT);
