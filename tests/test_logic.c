@@ -235,6 +235,11 @@ static void test_progress(void)
     CHECK(progress_star(&p, 2), "star stays after a non-perfect clear");
     progress_clear(&p, 23, 1);
     CHECK(progress_cleared(&p, 23) && progress_star(&p, 23) && progress_star_count(&p) == 2, "last stage");
+    CHECK(!progress_all_cleared(&p), "not all cleared yet");
+    for (s = 0; s < STAGE_COUNT; s++) {
+        progress_clear(&p, s, 0);
+    }
+    CHECK(progress_all_cleared(&p) && progress_star_count(&p) == 2, "all cleared, stars unchanged");
 }
 
 static void test_levels(void)

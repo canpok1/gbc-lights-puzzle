@@ -21,6 +21,8 @@ uint8_t progress_star(const Progress *p, uint8_t stage);
 void progress_clear(Progress *p, uint8_t stage, uint8_t perfect);
 /* ワールド w を遊べるか。ワールド1はいつでも、それ以外は前のワールドを全部クリアしたら。 */
 uint8_t progress_world_open(const Progress *p, uint8_t world);
+/* 全24面をクリアしたか */
+uint8_t progress_all_cleared(const Progress *p);
 /* 星の数 */
 uint8_t progress_star_count(const Progress *p);
 
