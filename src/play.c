@@ -45,6 +45,63 @@ static void wait_a(void)
     }
 }
 
+#define PAUSE_CONTINUE 0
+#define PAUSE_RESET 1
+#define PAUSE_QUIT 2
+#define PAUSE_TOP 3  /* ポーズメニューで覆う最初の行（上の3行は面の名前と手数のまま見せる） */
+
+/* START で開くポーズメニュー。操作方法と色の順番を出し、続ける・やり直す・やめるを選ばせる。
+   B か START でも続ける。 */
+static uint8_t pause_menu(const PlayConfig *cfg)
+{
+    static const char *const items[3] = {"CONTINUE", "RESET", "QUIT"};
+    uint8_t sel = PAUSE_CONTINUE;
+    uint8_t i, keys;
+
+    gfx_cursor_hide();
+    gfx_win_open(PAUSE_TOP);
+    gfx_win_text(7, 1, "PAUSE", PAL_ACCENT);
+    gfx_win_text(2, 8, "CONTROLS", PAL_TEXT);
+    gfx_win_text(3, 9, "+PAD  MOVE", PAL_TEXT);
+    gfx_win_text(3, 10, "A     PUSH", PAL_TEXT);
+    gfx_win_text(3, 11, cfg->allow_undo ? "B     UNDO" : "B     -", PAL_TEXT);
+    gfx_win_text(3, 12, "START MENU", PAL_TEXT);
+    gfx_win_text(2, 13, "COLORS", PAL_TEXT);
+    gfx_win_color_order(9, 13);
+    input_reset();
+    for (;;) {
+        for (i = 0; i != 3; i++) {
+            uint8_t pal = i == sel ? PAL_ACCENT : PAL_TEXT;
+            gfx_win_text(5, 3 + i, i == sel ? ">" : " ", pal);
+            gfx_win_text(7, 3 + i, items[i], pal);
+        }
+        do {
+            wait_vbl_done();
+            keys = input_update();
+        } while (keys == 0);
+        if (keys & (J_B | J_START)) {
+            sel = PAUSE_CONTINUE;
+            break;
+        }
+        if (keys & J_A) {
+            sound_select();
+            break;
+        }
+        if ((keys & J_UP) && sel != 0) {
+            sel--;
+            sound_move();
+        }
+        if ((keys & J_DOWN) && sel != 2) {
+            sel++;
+            sound_move();
+        }
+    }
+    gfx_win_close();
+    gfx_cursor(cursor_x, cursor_y);
+    input_reset();
+    return sel;
+}
+
 uint8_t play_run(const PlayConfig *cfg, uint16_t *moves)
 {
     uint8_t n = cfg->start.n;
@@ -59,8 +116,7 @@ uint8_t play_run(const PlayConfig *cfg, uint16_t *moves)
     if (cfg->move_limit != 0) {
         gfx_text(1, 2, "LEFT", PAL_TEXT);
     }
-    gfx_text(2, MSG_ROW, "SELECT:QUIT", PAL_TEXT);  /* 結果の文で上書きされる */
-    gfx_text(0, HELP_ROW, cfg->allow_undo ? "A:PUSH B:BACK ST:RST" : "A:PUSH  START:RESET", PAL_TEXT);
+    gfx_text(5, HELP_ROW, "START:MENU", PAL_TEXT);
 
     board = cfg->start;
     pushes = 0;
@@ -70,15 +126,21 @@ uint8_t play_run(const PlayConfig *cfg, uint16_t *moves)
     cursor_y = cursor_x;
     gfx_cursor(cursor_x, cursor_y);
     gfx_preview(cursor_x, cursor_y);
-    gfx_color_order(12, 2);
     input_reset();
 
     for (;;) {
         wait_vbl_done();
         keys = input_update();
 
-        if (keys & J_SELECT) {
-            return PLAY_QUIT;
+        if (keys & J_START) {
+            uint8_t choice = pause_menu(cfg);
+            if (choice == PAUSE_QUIT) {
+                return PLAY_QUIT;
+            }
+            if (choice == PAUSE_RESET) {
+                restart(cfg, moves);
+            }
+            continue;
         }
         {
             uint8_t old_x = cursor_x;
@@ -102,9 +164,7 @@ uint8_t play_run(const PlayConfig *cfg, uint16_t *moves)
             }
         }
 
-        if (keys & J_START) {
-            restart(cfg, moves);
-        } else if (keys & J_A) {
+        if (keys & J_A) {
             board_press(&board, cursor_x, cursor_y, 1);
             sound_push();
             history[history_top++] = cursor_y * n + cursor_x;
