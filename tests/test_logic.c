@@ -7,6 +7,8 @@
 #include "../src/solver.h"
 #include "../src/puzzle.h"
 #include "../src/rng.h"
+#include "../src/progress.h"
+#include "../src/stages.h"
 
 static int failures = 0;
 
@@ -196,6 +198,43 @@ static void test_generate(void)
     }
 }
 
+/* ステージの盤が表どおりの最短手数で、揃っていないこと */
+static void test_stages(void)
+{
+    uint8_t stage;
+    for (stage = 0; stage < STAGE_COUNT; stage++) {
+        Board b;
+        uint8_t i, moves;
+        stage_load(&b, stage);
+        CHECK(b.n == stage / STAGES_PER_WORLD + 3, "stage %d: size %d", stage, b.n);
+        for (i = 0; i < b.n * b.n; i++) {
+            CHECK(b.cell[i] < COLOR_COUNT, "stage %d: color %d", stage, b.cell[i]);
+        }
+        moves = solver_min_moves(&b, NULL);
+        CHECK(moves == stage_min_moves[stage], "stage %d: min %d, table %d", stage, moves, stage_min_moves[stage]);
+        CHECK(!board_solved(&b), "stage %d: already solved", stage);
+    }
+}
+
+static void test_progress(void)
+{
+    Progress p;
+    uint8_t s;
+    progress_init(&p);
+    CHECK(progress_world_open(&p, 0) && !progress_world_open(&p, 1), "only world 1 open at start");
+    for (s = 0; s < 5; s++) {
+        progress_clear(&p, s, s == 2);
+    }
+    CHECK(!progress_world_open(&p, 1), "world 2 needs all 6 stages");
+    progress_clear(&p, 5, 0);
+    CHECK(progress_world_open(&p, 1) && !progress_world_open(&p, 2), "world 2 opens after world 1");
+    CHECK(progress_star(&p, 2) && !progress_star(&p, 3) && progress_star_count(&p) == 1, "stars");
+    progress_clear(&p, 2, 0);
+    CHECK(progress_star(&p, 2), "star stays after a non-perfect clear");
+    progress_clear(&p, 23, 1);
+    CHECK(progress_cleared(&p, 23) && progress_star(&p, 23) && progress_star_count(&p) == 2, "last stage");
+}
+
 int main(void)
 {
     srand(12345);
@@ -206,6 +245,8 @@ int main(void)
     test_random(6, 5, 100);
     test_unsolvable();
     test_generate();
+    test_stages();
+    test_progress();
     if (failures) {
         printf("%d failure(s)\n", failures);
         return 1;
