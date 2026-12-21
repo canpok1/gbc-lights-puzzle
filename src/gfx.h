@@ -23,6 +23,8 @@ void gfx_number(uint8_t x, uint8_t y, uint16_t value, uint8_t width, uint8_t pal
 void gfx_board_draw(const Board *b);
 /* 盤の色だけを描き直す。 */
 void gfx_board_colors(const Board *b);
+/* 盤とは別に、タイルの位置 (tx, ty) に色 color のマスを1つ描く（タイトル用）。 */
+void gfx_cell(uint8_t tx, uint8_t ty, uint8_t color);
 void gfx_cursor(uint8_t x, uint8_t y);
 void gfx_cursor_hide(void);
 

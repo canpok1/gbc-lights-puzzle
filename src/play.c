@@ -2,6 +2,7 @@
 #include "play.h"
 #include "gfx.h"
 #include "input.h"
+#include "sound.h"
 
 #define MSG_ROW 16
 #define HELP_ROW 17
@@ -92,6 +93,7 @@ uint8_t play_run(const PlayConfig *cfg, uint16_t *moves)
             restart(cfg, moves);
         } else if (keys & J_A) {
             board_press(&board, cursor_x, cursor_y, 1);
+            sound_push();
             history[history_top++] = cursor_y * n + cursor_x;
             if (history_count != 255) {
                 history_count++;
@@ -106,6 +108,7 @@ uint8_t play_run(const PlayConfig *cfg, uint16_t *moves)
             draw_moves(cfg, *moves);
             if (board_solved(&board)) {
                 gfx_cursor_hide();
+                sound_clear();
                 if (*moves <= cfg->min_moves) {
                     gfx_text(2, MSG_ROW, "PERFECT!  A:NEXT", PAL_ACCENT);
                 } else {
@@ -116,6 +119,7 @@ uint8_t play_run(const PlayConfig *cfg, uint16_t *moves)
             }
             if (cfg->move_limit != 0 && pushes >= cfg->move_limit) {
                 gfx_cursor_hide();
+                sound_over();
                 gfx_text(2, MSG_ROW, "OVER!     A:NEXT", PAL_ACCENT);
                 wait_a();
                 return PLAY_FAIL;
@@ -124,6 +128,7 @@ uint8_t play_run(const PlayConfig *cfg, uint16_t *moves)
             uint8_t i = history[--history_top];
             history_count--;
             board_press(&board, i % n, i / n, 2);
+            sound_undo();
             (*moves)--;
             gfx_board_colors(&board);
             draw_moves(cfg, *moves);
