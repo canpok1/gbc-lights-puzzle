@@ -60,20 +60,22 @@ static uint8_t pause_menu(const PlayConfig *cfg)
 
     gfx_cursor_hide();
     gfx_win_open(PAUSE_TOP);
-    gfx_win_text(7, 1, "PAUSE", PAL_ACCENT);
-    gfx_win_text(2, 8, "CONTROLS", PAL_TEXT);
-    gfx_win_text(3, 9, "+PAD  MOVE", PAL_TEXT);
-    gfx_win_text(3, 10, "A     PUSH", PAL_TEXT);
-    gfx_win_text(3, 11, cfg->allow_undo ? "B     UNDO" : "B     -", PAL_TEXT);
-    gfx_win_text(3, 12, "START MENU", PAL_TEXT);
-    gfx_win_text(2, 13, "COLORS", PAL_TEXT);
-    gfx_win_color_order(9, 13);
+    gfx_win_text(7, 0, "PAUSE", PAL_ACCENT);
+    gfx_win_text(1, 6, "GOAL: ALL ONE COLOR", PAL_ACCENT);
+    gfx_win_text(1, 7, "DOT : COLOR AFTER A", PAL_TEXT);
+    gfx_win_text(1, 9, "CONTROLS", PAL_TEXT);
+    gfx_win_text(2, 10, "+PAD  MOVE", PAL_TEXT);
+    gfx_win_text(2, 11, "A     PUSH", PAL_TEXT);
+    gfx_win_text(2, 12, cfg->allow_undo ? "B     UNDO" : "B     -", PAL_TEXT);
+    gfx_win_text(2, 13, "START MENU", PAL_TEXT);
+    gfx_win_text(1, 14, "COLORS", PAL_TEXT);
+    gfx_win_color_order(8, 14);
     input_reset();
     for (;;) {
         for (i = 0; i != 3; i++) {
             uint8_t pal = i == sel ? PAL_ACCENT : PAL_TEXT;
-            gfx_win_text(5, 3 + i, i == sel ? ">" : " ", pal);
-            gfx_win_text(7, 3 + i, items[i], pal);
+            gfx_win_text(5, 2 + i, i == sel ? ">" : " ", pal);
+            gfx_win_text(7, 2 + i, items[i], pal);
         }
         do {
             wait_vbl_done();

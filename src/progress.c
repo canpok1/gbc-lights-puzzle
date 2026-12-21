@@ -55,3 +55,14 @@ uint8_t progress_star_count(const Progress *p)
     }
     return count;
 }
+
+uint8_t progress_all_cleared(const Progress *p)
+{
+    uint8_t s;
+    for (s = 0; s != STAGE_COUNT; s++) {
+        if (!progress_cleared(p, s)) {
+            return 0;
+        }
+    }
+    return 1;
+}

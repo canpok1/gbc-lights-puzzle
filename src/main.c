@@ -1,5 +1,6 @@
 #include <gb/gb.h>
 #include <gb/cgb.h>
+#include <string.h>
 #include "gfx.h"
 #include "input.h"
 #include "levels.h"
@@ -22,17 +23,56 @@
 #define VERSION STRINGIFY(VERSION_NAME)
 
 
+/* 全面クリア・星24個のお祝い。マスの列の色を回しながら、A を待つ。 */
+static void celebrate(const char *message)
+{
+    uint8_t i, shift = 0, timer = 0;
+    music_stop();
+    gfx_clear();
+    gfx_text(2, 3, "CONGRATULATIONS!", PAL_ACCENT);
+    gfx_text((SCREEN_W - (uint8_t)strlen(message)) / 2, 9, message, PAL_TEXT);
+    gfx_text(4, 14, "THANK YOU FOR", PAL_TEXT);
+    gfx_text(6, 15, "PLAYING!", PAL_TEXT);
+    gfx_text(0, 17, "A:OK", PAL_TEXT);
+    for (i = 0; i != 8; i++) {
+        gfx_cell(2 + i * 2, 6, i % COLOR_COUNT);
+        gfx_cell(2 + i * 2, 11, (uint8_t)(i + 2) % COLOR_COUNT);
+    }
+    sound_clear();
+    sound_clear();
+    input_reset();
+    for (;;) {
+        if (timer == 0) {
+            for (i = 0; i != 8; i++) {
+                gfx_cell(2 + i * 2, 6, (uint8_t)(i + shift) % COLOR_COUNT);
+                gfx_cell(2 + i * 2, 11, (uint8_t)(i + 2 - shift + 3) % COLOR_COUNT);
+            }
+            shift = shift == 2 ? 0 : shift + 1;
+            timer = 15;
+        }
+        timer--;
+        wait_vbl_done();
+        if (input_update() & J_A) {
+            return;
+        }
+    }
+}
+
 static void run_stages(void)
 {
     static char title[16] = "STAGE 1-1";
     PlayConfig cfg;
     uint16_t moves;
     uint8_t stage = 0;
+    uint8_t next = 0;  /* 1 なら面選びを飛ばして次の面を始める */
     for (;;) {
-        stage = stage_select(&save.progress, stage);
-        if (stage == MENU_BACK) {
-            return;
+        if (!next) {
+            stage = stage_select(&save.progress, stage);
+            if (stage == MENU_BACK) {
+                return;
+            }
         }
+        next = 0;
         title[6] = '1' + stage / STAGES_PER_WORLD;
         title[8] = '1' + stage % STAGES_PER_WORLD;
         if (stage % STAGES_PER_WORLD == STAGES_PER_WORLD - 1) {
@@ -51,12 +91,21 @@ static void run_stages(void)
         cfg.allow_undo = 1;
         cfg.move_limit = 0;
         if (play_run(&cfg, &moves) == PLAY_CLEAR) {
+            uint8_t all_clear_before = progress_all_cleared(&save.progress);
+            uint8_t stars_before = progress_star_count(&save.progress);
             progress_clear(&save.progress, stage, moves <= cfg.min_moves);
             save_write();
-            /* 次の面へカーソルを進める（次のワールドが開いていなければそのまま） */
+            if (!all_clear_before && progress_all_cleared(&save.progress)) {
+                celebrate("ALL STAGES CLEAR!");
+            }
+            if (stars_before != STAGE_COUNT && progress_star_count(&save.progress) == STAGE_COUNT) {
+                celebrate("ALL 24 STARS!");
+            }
+            /* 次の面が遊べれば、面選びに戻らずにそのまま始める */
             if (stage + 1 != STAGE_COUNT &&
                 progress_world_open(&save.progress, (stage + 1) / STAGES_PER_WORLD)) {
                 stage++;
+                next = 1;
             }
         }
     }
