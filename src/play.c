@@ -61,7 +61,7 @@ static uint8_t pause_menu(const PlayConfig *cfg)
     gfx_cursor_hide();
     gfx_win_open(PAUSE_TOP);
     gfx_win_text(7, 0, "PAUSE", PAL_ACCENT);
-    gfx_win_text(1, 6, "GOAL: ALL ONE COLOR", PAL_ACCENT);
+    gfx_win_text(1, 6, cfg->target != NULL ? "GOAL: MATCH PATTERN" : "GOAL: ALL ONE COLOR", PAL_ACCENT);
     gfx_win_text(1, 7, "DOT : COLOR AFTER A", PAL_TEXT);
     gfx_win_text(1, 9, "CONTROLS", PAL_TEXT);
     gfx_win_text(2, 10, "+PAD  MOVE", PAL_TEXT);
@@ -122,7 +122,7 @@ uint8_t play_run(const PlayConfig *cfg, uint16_t *moves)
 
     board = cfg->start;
     pushes = 0;
-    gfx_board_draw(&board);
+    gfx_board_draw(&board, cfg->target);
     restart(cfg, moves);
     cursor_x = n >> 1;
     cursor_y = cursor_x;
@@ -181,7 +181,7 @@ uint8_t play_run(const PlayConfig *cfg, uint16_t *moves)
             }
             gfx_board_colors(&board);
             draw_moves(cfg, *moves);
-            if (board_solved(&board)) {
+            if (cfg->target != NULL ? board_equals(&board, cfg->target) : board_solved(&board)) {
                 gfx_cursor_hide();
                 gfx_preview_hide();
                 sound_clear();

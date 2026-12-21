@@ -40,8 +40,8 @@ game-emulator headless -stop-frame 120 -screenshot-frames 120 -screenshot-dir . 
 | ファイル | 中身 |
 |---|---|
 | `src/board.c` | 盤と、押したときの色の変わり方 |
-| `src/solver.c` | 最短手数の計算（mod 3 の連立方程式） |
-| `src/puzzle.c` | ランダムな面を作る |
+| `src/solver.c` | 最短手数の計算（mod 3 の連立方程式。全マス同じ色にするゴールと、模様に合わせるゴール） |
+| `src/puzzle.c` | ランダムな面（模様合わせの面も）を作る |
 | `src/play.c` | 1面を遊ぶ画面 |
 | `src/menu.c` | モードと面を選ぶ画面 |
 | `src/levels.c` | エンドレス・最短チャレンジの面ごとの大きさと手数、記録の上位3つ |

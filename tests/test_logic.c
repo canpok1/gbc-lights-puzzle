@@ -181,6 +181,91 @@ static void test_unsolvable(void)
     CHECK(found, "4x4: expected some unsolvable boards");
 }
 
+/* 模様のゴール: 3×3 は目標の模様から逆向きにたどる幅優先探索と、全 3^9 通りの盤で比べる */
+static void test_pattern_3x3_exhaustive(void)
+{
+    enum { STATES = 19683 };
+    static uint8_t dist[STATES];
+    static int queue[STATES];
+    static const int pow3[9] = {1, 3, 9, 27, 81, 243, 729, 2187, 6561};
+    int trial;
+    for (trial = 0; trial < 3; trial++) {
+        Board target;
+        int head = 0, tail = 0, s, k, t = 0;
+        target.n = 3;
+        for (k = 0; k < 9; k++) {
+            target.cell[k] = rand() % 3;
+            t += target.cell[k] * pow3[k];
+        }
+        memset(dist, 0xFF, sizeof dist);
+        dist[t] = 0;
+        queue[tail++] = t;
+        while (head < tail) {
+            int cur = queue[head++], cell;
+            for (cell = 0; cell < 9; cell++) {
+                Board b;
+                int next = 0;
+                b.n = 3;
+                for (k = 0; k < 9; k++) {
+                    b.cell[k] = (cur / pow3[k]) % 3;
+                }
+                board_press(&b, cell % 3, cell / 3, 2);
+                for (k = 0; k < 9; k++) {
+                    next += b.cell[k] * pow3[k];
+                }
+                if (dist[next] == 0xFF) {
+                    dist[next] = dist[cur] + 1;
+                    queue[tail++] = next;
+                }
+            }
+        }
+        for (s = 0; s < STATES; s++) {
+            Board b;
+            uint8_t p[BOARD_MAX_CELLS];
+            uint8_t moves, x, y;
+            b.n = 3;
+            for (k = 0; k < 9; k++) {
+                b.cell[k] = (s / pow3[k]) % 3;
+            }
+            moves = solver_min_moves_to(&b, &target, p);
+            CHECK(moves == dist[s], "pattern 3x3 state %d: solver %d, bfs %d", s, moves, dist[s]);
+            for (y = 0; y < 3; y++) {
+                for (x = 0; x < 3; x++) {
+                    board_press(&b, x, y, p[y * 3 + x]);
+                }
+            }
+            CHECK(board_equals(&b, &target), "pattern 3x3 state %d: presses do not reach target", s);
+        }
+    }
+}
+
+/* 模様合わせの面: 4×4〜6×6 で、範囲に入り、解くと目標の模様になること */
+static void test_generate_pattern(void)
+{
+    static const uint8_t lo[] = {2, 3, 5, 7};
+    static const uint8_t hi[] = {4, 6, 8, 10};
+    uint8_t n;
+    int trial;
+    rng_seed(7);
+    for (n = 3; n <= 6; n++) {
+        for (trial = 0; trial < 100; trial++) {
+            Board start, target;
+            uint8_t p[BOARD_MAX_CELLS], x, y;
+            uint8_t moves = puzzle_generate_pattern(&start, &target, n, lo[n - 3], hi[n - 3]);
+            CHECK(moves >= lo[n - 3] && moves <= hi[n - 3], "pattern %dx%d: generated %d", n, n, moves);
+            CHECK(!board_solved(&target), "pattern %dx%d: target is one color", n, n);
+            CHECK(!board_equals(&start, &target), "pattern %dx%d: already matched", n, n);
+            CHECK(solver_min_moves_to(&start, &target, p) == moves, "pattern %dx%d: min mismatch", n, n);
+            for (y = 0; y < n; y++) {
+                for (x = 0; x < n; x++) {
+                    board_press(&start, x, y, p[y * n + x]);
+                }
+            }
+            CHECK(board_equals(&start, &target), "pattern %dx%d: solution does not match", n, n);
+        }
+    }
+}
+
 /* ランダムな面が指定の最短手数の範囲に入るか */
 static void test_generate(void)
 {
@@ -294,6 +379,35 @@ static void test_save_format(void)
     CHECK(!save_valid(&d), "erased RAM is invalid");
 }
 
+static void test_save_decode(void)
+{
+    /* 版1の中身（magic, 版1, generation 9, クリア bit0・星 bit0, endless 12,5,0, challenge 3,0,0, 和） */
+    uint8_t raw[SAVE_SLOT_SIZE];
+    uint8_t v1[] = {'L', 'G', 'T', '3', 1, 9, 1, 0, 0, 1, 0, 0, 12, 0, 5, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0};
+    SaveData d, fresh;
+    uint8_t i, sum = 0;
+    CHECK(sizeof(SaveData) <= SAVE_SLOT_SIZE, "save data fits in a slot");
+    for (i = 0; i < sizeof v1 - 1; i++) {
+        sum += v1[i];
+    }
+    v1[sizeof v1 - 1] = sum;
+    memset(raw, 0xFF, sizeof raw);
+    memcpy(raw, v1, sizeof v1);
+    save_decode(raw, &d);
+    CHECK(save_valid(&d) && d.version == SAVE_VERSION, "v1 is upgraded");
+    CHECK(d.generation == 9 && progress_cleared(&d.progress, 0) && progress_star(&d.progress, 0), "v1 progress kept");
+    CHECK(d.endless[0] == 12 && d.endless[1] == 5 && d.challenge[0] == 3 && d.pattern[0] == 0, "v1 records kept");
+    raw[24]++;
+    save_decode(raw, &d);
+    CHECK(!save_valid(&d), "broken v1 is rejected");
+    save_reset(&fresh);
+    fresh.pattern[0] = 4;
+    save_seal(&fresh);
+    memcpy(raw, &fresh, sizeof fresh);
+    save_decode(raw, &d);
+    CHECK(save_valid(&d) && d.pattern[0] == 4, "v2 is read as is");
+}
+
 static void test_save_pick(void)
 {
     SaveData a, b, bad;
@@ -326,12 +440,15 @@ int main(void)
     test_random(6, 5, 100);
     test_unsolvable();
     test_generate();
+    test_pattern_3x3_exhaustive();
+    test_generate_pattern();
     test_stages();
     test_progress();
     test_levels();
     test_records();
     test_save_format();
     test_save_pick();
+    test_save_decode();
     if (failures) {
         printf("%d failure(s)\n", failures);
         return 1;

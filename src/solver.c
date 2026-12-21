@@ -20,7 +20,7 @@ static const uint8_t mul3[9] = {0, 0, 0, 0, 1, 2, 0, 2, 1}; /* mul3[a*3+b] = a*b
 #define MUL3(a, b) mul3[(uint8_t)((a) * 3 + (b))]
 #define NEG3(a) ((a) ? (uint8_t)(3 - (a)) : 0)
 
-static void build(const Board *b, uint8_t cells)
+static void build(const Board *b, const Board *target, uint8_t cells)
 {
     uint8_t n = b->n;
     uint8_t x, y, col;
@@ -46,7 +46,8 @@ static void build(const Board *b, uint8_t cells)
             if (y + 1 != n) {
                 row[j + n] = 1;
             }
-            row[cells] = NEG3(b->cell[j]);
+            /* 右辺の1列目: 模様のゴールなら t_j - c_j、色をそろえるゴールなら -c_j */
+            row[cells] = target != NULL ? ADD3(target->cell[j], NEG3(b->cell[j])) : NEG3(b->cell[j]);
             row[cells + 1] = 1;
             j++;
         }
@@ -176,16 +177,17 @@ static uint8_t cost_now(uint8_t rank, uint8_t nfree)
     return cost;
 }
 
-uint8_t solver_min_moves(const Board *b, uint8_t *presses)
+static uint8_t solve(const Board *b, const Board *target, uint8_t *presses)
 {
     uint8_t cells = b->n * b->n;
     uint8_t nfree, rank, k, g, f;
-    uint8_t goal_ok = 0x07; /* ビット g が立っていればゴールの色 g にできる */
+    /* ビット g が立っていればゴールの色 g にできる。模様のゴールは g = 0 の1通りだけ */
+    uint8_t goal_ok = target != NULL ? 0x01 : 0x07;
     uint8_t best = SOLVER_UNSOLVABLE;
     uint8_t best_g = 0;
     uint8_t best_free[MAX_FREE];
 
-    build(b, cells);
+    build(b, target, cells);
     rank = eliminate(cells, &nfree);
 
     /* 係数が全部 0 になった行は、右辺も 0 でないと解けない。 */
@@ -237,4 +239,14 @@ uint8_t solver_min_moves(const Board *b, uint8_t *presses)
         }
     }
     return best;
+}
+
+uint8_t solver_min_moves(const Board *b, uint8_t *presses)
+{
+    return solve(b, NULL, presses);
+}
+
+uint8_t solver_min_moves_to(const Board *b, const Board *target, uint8_t *presses)
+{
+    return solve(b, target, presses);
 }

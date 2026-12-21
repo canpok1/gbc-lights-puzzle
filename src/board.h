@@ -29,4 +29,7 @@ void board_press(Board *b, uint8_t x, uint8_t y, uint8_t times);
 /* すべてのマスが同じ色なら 1。 */
 uint8_t board_solved(const Board *b);
 
+/* a と b の大きさと全マスの色が同じなら 1。 */
+uint8_t board_equals(const Board *a, const Board *b);
+
 #endif
