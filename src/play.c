@@ -59,6 +59,7 @@ uint8_t play_run(const PlayConfig *cfg, uint16_t *moves)
     if (cfg->move_limit != 0) {
         gfx_text(1, 2, "LEFT", PAL_TEXT);
     }
+    gfx_text(2, MSG_ROW, "SELECT:QUIT", PAL_TEXT);  /* 結果の文で上書きされる */
     gfx_text(0, HELP_ROW, cfg->allow_undo ? "A:PUSH B:BACK ST:RST" : "A:PUSH  START:RESET", PAL_TEXT);
 
     board = cfg->start;
