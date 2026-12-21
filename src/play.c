@@ -2,6 +2,7 @@
 #include "play.h"
 #include "gfx.h"
 #include "input.h"
+#include "music.h"
 #include "sound.h"
 
 #define MSG_ROW 16
@@ -49,6 +50,7 @@ uint8_t play_run(const PlayConfig *cfg, uint16_t *moves)
     uint8_t n = cfg->start.n;
     uint8_t keys;
 
+    music_play(MUSIC_PLAY);
     gfx_clear();
     gfx_text(1, 0, cfg->title, PAL_ACCENT);
     gfx_text(1, 1, "MOVES", PAL_TEXT);
@@ -66,6 +68,8 @@ uint8_t play_run(const PlayConfig *cfg, uint16_t *moves)
     cursor_x = n >> 1;
     cursor_y = cursor_x;
     gfx_cursor(cursor_x, cursor_y);
+    gfx_preview(cursor_x, cursor_y);
+    gfx_color_order(12, 2);
     input_reset();
 
     for (;;) {
@@ -75,19 +79,27 @@ uint8_t play_run(const PlayConfig *cfg, uint16_t *moves)
         if (keys & J_SELECT) {
             return PLAY_QUIT;
         }
-        if ((keys & J_LEFT) && cursor_x != 0) {
-            cursor_x--;
+        {
+            uint8_t old_x = cursor_x;
+            uint8_t old_y = cursor_y;
+            if ((keys & J_LEFT) && cursor_x != 0) {
+                cursor_x--;
+            }
+            if ((keys & J_RIGHT) && cursor_x + 1 != n) {
+                cursor_x++;
+            }
+            if ((keys & J_UP) && cursor_y != 0) {
+                cursor_y--;
+            }
+            if ((keys & J_DOWN) && cursor_y + 1 != n) {
+                cursor_y++;
+            }
+            if (cursor_x != old_x || cursor_y != old_y) {
+                sound_move();
+                gfx_cursor(cursor_x, cursor_y);
+                gfx_preview(cursor_x, cursor_y);
+            }
         }
-        if ((keys & J_RIGHT) && cursor_x + 1 != n) {
-            cursor_x++;
-        }
-        if ((keys & J_UP) && cursor_y != 0) {
-            cursor_y--;
-        }
-        if ((keys & J_DOWN) && cursor_y + 1 != n) {
-            cursor_y++;
-        }
-        gfx_cursor(cursor_x, cursor_y);
 
         if (keys & J_START) {
             restart(cfg, moves);
@@ -108,6 +120,7 @@ uint8_t play_run(const PlayConfig *cfg, uint16_t *moves)
             draw_moves(cfg, *moves);
             if (board_solved(&board)) {
                 gfx_cursor_hide();
+                gfx_preview_hide();
                 sound_clear();
                 if (*moves <= cfg->min_moves) {
                     gfx_text(2, MSG_ROW, "PERFECT!  A:NEXT", PAL_ACCENT);
@@ -119,6 +132,7 @@ uint8_t play_run(const PlayConfig *cfg, uint16_t *moves)
             }
             if (cfg->move_limit != 0 && pushes >= cfg->move_limit) {
                 gfx_cursor_hide();
+                gfx_preview_hide();
                 sound_over();
                 gfx_text(2, MSG_ROW, "OVER!     A:NEXT", PAL_ACCENT);
                 wait_a();

@@ -5,21 +5,29 @@
 #include "tiles.h"
 
 #define TILE_SPACE 32
-#define TILE_CELL 128
+#define TILE_CELL 128     /* 4タイル: ふつうのマス */
+#define TILE_PREVIEW 132  /* 4タイル: 押すと変わるマス */
+#define TILE_SWATCH 136   /* 色の見本 */
 #define BOARD_TOP 3      /* 盤を置く行の範囲（3〜16行目） */
 #define BOARD_ROWS 14
 
+/* マスの色。パレットの色3には「次の色」を入れ、押すと変わるマスの丸に使う。 */
+#define C_BG RGB8(16, 20, 40)
+#define C_RED RGB8(224, 40, 40)
+#define C_GREEN RGB8(40, 200, 64)
+#define C_BLUE RGB8(48, 96, 255)
+
 static const palette_color_t bkg_palettes[] = {
     /* 文字: 地・(未使用)・(未使用)・白 */
-    RGB8(16, 20, 40), RGB8(16, 20, 40), RGB8(16, 20, 40), RGB8(240, 240, 240),
-    /* 赤: 地・赤・明るい赤・暗い赤 */
-    RGB8(16, 20, 40), RGB8(224, 40, 40), RGB8(255, 160, 150), RGB8(120, 16, 16),
-    /* 緑 */
-    RGB8(16, 20, 40), RGB8(40, 200, 64), RGB8(170, 255, 170), RGB8(16, 100, 32),
-    /* 青 */
-    RGB8(16, 20, 40), RGB8(48, 96, 255), RGB8(160, 200, 255), RGB8(16, 40, 128),
+    C_BG, C_BG, C_BG, RGB8(240, 240, 240),
+    /* 赤: 地・赤・明るい赤・次の色（緑） */
+    C_BG, C_RED, RGB8(255, 160, 150), C_GREEN,
+    /* 緑: 地・緑・明るい緑・次の色（青） */
+    C_BG, C_GREEN, RGB8(170, 255, 170), C_BLUE,
+    /* 青: 地・青・明るい青・次の色（赤） */
+    C_BG, C_BLUE, RGB8(160, 200, 255), C_RED,
     /* 黄色い文字 */
-    RGB8(16, 20, 40), RGB8(16, 20, 40), RGB8(16, 20, 40), RGB8(255, 220, 64),
+    C_BG, C_BG, C_BG, RGB8(255, 220, 64),
 };
 
 static const palette_color_t sprite_palettes[] = {
@@ -29,6 +37,9 @@ static const palette_color_t sprite_palettes[] = {
 
 static uint8_t board_x;  /* 盤の左上のタイルの位置 */
 static uint8_t board_y;
+static uint8_t board_n;
+static uint8_t preview_x = 0xFF;  /* 予告を出しているマス（0xFF なら出していない） */
+static uint8_t preview_y;
 
 void gfx_init(void)
 {
@@ -38,6 +49,8 @@ void gfx_init(void)
     set_1bpp_colors(3, 0);
     set_bkg_1bpp_data(FONT_FIRST, FONT_COUNT, font_data);
     set_bkg_data(TILE_CELL, 4, cell_tiles);
+    set_bkg_data(TILE_PREVIEW, 4, preview_tiles);
+    set_bkg_data(TILE_SWATCH, 1, swatch_tile);
     set_sprite_data(0, 1, cursor_tile);
     set_sprite_tile(0, 0);
     set_sprite_tile(1, 0);
@@ -92,22 +105,84 @@ void gfx_number(uint8_t x, uint8_t y, uint16_t value, uint8_t width, uint8_t pal
     gfx_text(x, y, buf, pal);
 }
 
+/* マス (x, y) のタイルを描く。preview なら真ん中に次の色の丸を出す。 */
+static void cell_tiles_at(uint8_t x, uint8_t y, uint8_t preview)
+{
+    uint8_t t = preview ? TILE_PREVIEW : TILE_CELL;
+    uint8_t top[2];
+    uint8_t bottom[2];
+    top[0] = t;
+    top[1] = t + 1;
+    bottom[0] = t + 2;
+    bottom[1] = t + 3;
+    set_bkg_tiles(board_x + x * 2, board_y + y * 2, 2, 1, top);
+    set_bkg_tiles(board_x + x * 2, board_y + y * 2 + 1, 2, 1, bottom);
+}
+
+/* (x, y) とその上下左右のマスを描き直す。 */
+static void cross_tiles(uint8_t x, uint8_t y, uint8_t preview)
+{
+    cell_tiles_at(x, y, preview);
+    if (x != 0) {
+        cell_tiles_at(x - 1, y, preview);
+    }
+    if (x + 1 != board_n) {
+        cell_tiles_at(x + 1, y, preview);
+    }
+    if (y != 0) {
+        cell_tiles_at(x, y - 1, preview);
+    }
+    if (y + 1 != board_n) {
+        cell_tiles_at(x, y + 1, preview);
+    }
+}
+
 void gfx_board_draw(const Board *b)
 {
-    static const uint8_t top[2] = {TILE_CELL, TILE_CELL + 1};
-    static const uint8_t bottom[2] = {TILE_CELL + 2, TILE_CELL + 3};
     uint8_t n = b->n;
     uint8_t x, y;
+    board_n = n;
     board_x = (SCREEN_W - n * 2) / 2;
     board_y = BOARD_TOP + (BOARD_ROWS - n * 2) / 2;
+    preview_x = 0xFF;
     VBK_REG = VBK_TILES;
     for (y = 0; y < n; y++) {
         for (x = 0; x < n; x++) {
-            set_bkg_tiles(board_x + x * 2, board_y + y * 2, 2, 1, top);
-            set_bkg_tiles(board_x + x * 2, board_y + y * 2 + 1, 2, 1, bottom);
+            cell_tiles_at(x, y, 0);
         }
     }
     gfx_board_colors(b);
+}
+
+void gfx_preview(uint8_t x, uint8_t y)
+{
+    if (x == preview_x && y == preview_y) {
+        return;
+    }
+    VBK_REG = VBK_TILES;
+    gfx_preview_hide();
+    cross_tiles(x, y, 1);
+    preview_x = x;
+    preview_y = y;
+}
+
+void gfx_preview_hide(void)
+{
+    if (preview_x != 0xFF) {
+        VBK_REG = VBK_TILES;
+        cross_tiles(preview_x, preview_y, 0);
+        preview_x = 0xFF;
+    }
+}
+
+void gfx_color_order(uint8_t tx, uint8_t ty)
+{
+    static const uint8_t pals[7] = {PAL_CELL, PAL_TEXT, PAL_CELL + 1, PAL_TEXT, PAL_CELL + 2, PAL_TEXT, PAL_CELL};
+    static const uint8_t tiles[7] = {TILE_SWATCH, '>', TILE_SWATCH, '>', TILE_SWATCH, '>', TILE_SWATCH};
+    VBK_REG = VBK_ATTRIBUTES;
+    set_bkg_tiles(tx, ty, 7, 1, pals);
+    VBK_REG = VBK_TILES;
+    set_bkg_tiles(tx, ty, 7, 1, tiles);
 }
 
 void gfx_board_colors(const Board *b)

@@ -14,7 +14,7 @@ void sound_init(void)
 {
     NR52_REG = 0x80;  /* 音を有効にする */
     NR50_REG = 0x77;  /* 左右とも最大の音量 */
-    NR51_REG = 0x11;  /* チャンネル1を左右へ */
+    NR51_REG = 0xFF;  /* 4つのチャンネルすべてを左右へ */
 }
 
 /* env は NR12（音量の初期値と減り方）。 */
@@ -35,6 +35,19 @@ void sound_push(void)
 void sound_undo(void)
 {
     tone(NOTE_E5, 0x71);
+}
+
+void sound_move(void)
+{
+    NR41_REG = 0x3C;  /* 短く切る */
+    NR42_REG = 0x51;  /* 音量 5 から、すぐ小さく */
+    NR43_REG = 0x30;  /* 高めのノイズ */
+    NR44_REG = 0xC0;  /* 鳴らし始め、長さで止める */
+}
+
+void sound_select(void)
+{
+    tone(NOTE_C6, 0x91);
 }
 
 static void wait_frames(uint8_t n)

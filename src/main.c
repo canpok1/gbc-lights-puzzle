@@ -4,6 +4,7 @@
 #include "input.h"
 #include "levels.h"
 #include "menu.h"
+#include "music.h"
 #include "play.h"
 #include "progress.h"
 #include "puzzle.h"
@@ -80,6 +81,7 @@ static void put_number(char *buf, uint8_t pos, uint16_t value)
 static void show_result(const char *mode, uint16_t cleared, const uint16_t *records, uint8_t rank)
 {
     uint8_t i;
+    music_play(MUSIC_TITLE);
     gfx_clear();
     gfx_text(1, 1, mode, PAL_ACCENT);
     gfx_text(5, 4, "GAME OVER", PAL_TEXT);
@@ -145,11 +147,13 @@ static void run_endless(uint8_t challenge)
 static void title_screen(void)
 {
     uint8_t i;
+    music_play(MUSIC_TITLE);
     gfx_clear();
     for (i = 0; i != 6; i++) {
         gfx_cell(4 + i * 2, 2, i % COLOR_COUNT);
     }
-    gfx_text(4, 6, "LIGHTS PUZZLE", PAL_ACCENT);
+    gfx_color_order(6, 5);
+    gfx_text(4, 7, "LIGHTS PUZZLE", PAL_ACCENT);
     gfx_text(3, 9, "STARS", PAL_TEXT);
     gfx_number(13, 9, progress_star_count(&save.progress), 2, PAL_TEXT);
     gfx_text(15, 9, "/24", PAL_TEXT);
@@ -163,6 +167,7 @@ static void title_screen(void)
     while ((input_update() & (J_START | J_A)) == 0) {
         wait_vbl_done();
     }
+    sound_select();
     rng_seed(rng_next() ^ sys_time ^ ((uint16_t)DIV_REG << 8));
 }
 
@@ -173,6 +178,7 @@ void main(void)
 
     cpu_fast();
     sound_init();
+    music_init();
     gfx_init();
     save_load();
 
