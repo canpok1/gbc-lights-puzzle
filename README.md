@@ -33,6 +33,7 @@ game-emulator headless -stop-frame 120 -screenshot-frames 120 -screenshot-dir . 
 | `src/puzzle.c` | ランダムな面を作る |
 | `src/play.c` | 1面を遊ぶ画面 |
 | `src/menu.c` | モードと面を選ぶ画面 |
+| `src/levels.c` | エンドレス・最短チャレンジの面ごとの大きさと手数、記録の上位3つ |
 | `src/progress.c` | ステージの進み具合（クリア・星・ワールドが開くか） |
 | `src/stage_table.c` `src/stages_data.c` | ステージの最短手数と盤（盤は `tools/gen_stages.c` が作る） |
 | `src/gfx.c` `src/tiles.c` `src/font.c` | 画面の描き方とタイルの絵・フォント（どれも自作） |

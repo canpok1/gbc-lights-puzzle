@@ -15,9 +15,14 @@ static uint8_t history_count;  /* 戻せる数（最大 255） */
 static uint8_t cursor_x;
 static uint8_t cursor_y;
 
-static void draw_moves(uint16_t moves)
+static uint8_t pushes;  /* この面で A を押した回数（戻しても減らない） */
+
+static void draw_moves(const PlayConfig *cfg, uint16_t moves)
 {
     gfx_number(7, 1, moves, 3, PAL_TEXT);
+    if (cfg->move_limit != 0) {
+        gfx_number(7, 2, cfg->move_limit - pushes, 3, PAL_TEXT);
+    }
 }
 
 static void restart(const PlayConfig *cfg, uint16_t *moves)
@@ -27,7 +32,7 @@ static void restart(const PlayConfig *cfg, uint16_t *moves)
     history_count = 0;
     *moves = 0;
     gfx_board_colors(&board);
-    draw_moves(0);
+    draw_moves(cfg, 0);
 }
 
 static void wait_a(void)
@@ -49,12 +54,12 @@ uint8_t play_run(const PlayConfig *cfg, uint16_t *moves)
     gfx_text(12, 1, "MIN", PAL_TEXT);
     gfx_number(16, 1, cfg->min_moves, 3, PAL_TEXT);
     if (cfg->move_limit != 0) {
-        gfx_text(1, 2, "LIMIT", PAL_TEXT);
-        gfx_number(7, 2, cfg->move_limit, 3, PAL_TEXT);
+        gfx_text(1, 2, "LEFT", PAL_TEXT);
     }
     gfx_text(0, HELP_ROW, cfg->allow_undo ? "A:PUSH B:BACK ST:RST" : "A:PUSH  START:RESET", PAL_TEXT);
 
     board = cfg->start;
+    pushes = 0;
     gfx_board_draw(&board);
     restart(cfg, moves);
     cursor_x = n >> 1;
@@ -94,8 +99,11 @@ uint8_t play_run(const PlayConfig *cfg, uint16_t *moves)
             if (*moves != MOVES_MAX) {
                 (*moves)++;
             }
+            if (pushes != 255) {
+                pushes++;
+            }
             gfx_board_colors(&board);
-            draw_moves(*moves);
+            draw_moves(cfg, *moves);
             if (board_solved(&board)) {
                 gfx_cursor_hide();
                 if (*moves <= cfg->min_moves) {
@@ -106,7 +114,7 @@ uint8_t play_run(const PlayConfig *cfg, uint16_t *moves)
                 wait_a();
                 return PLAY_CLEAR;
             }
-            if (cfg->move_limit != 0 && *moves >= cfg->move_limit) {
+            if (cfg->move_limit != 0 && pushes >= cfg->move_limit) {
                 gfx_cursor_hide();
                 gfx_text(2, MSG_ROW, "OVER!     A:NEXT", PAL_ACCENT);
                 wait_a();
@@ -118,7 +126,7 @@ uint8_t play_run(const PlayConfig *cfg, uint16_t *moves)
             board_press(&board, i % n, i / n, 2);
             (*moves)--;
             gfx_board_colors(&board);
-            draw_moves(*moves);
+            draw_moves(cfg, *moves);
         }
     }
 }

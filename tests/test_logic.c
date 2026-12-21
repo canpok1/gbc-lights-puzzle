@@ -9,6 +9,7 @@
 #include "../src/rng.h"
 #include "../src/progress.h"
 #include "../src/stages.h"
+#include "../src/levels.h"
 
 static int failures = 0;
 
@@ -235,6 +236,36 @@ static void test_progress(void)
     CHECK(progress_cleared(&p, 23) && progress_star(&p, 23) && progress_star_count(&p) == 2, "last stage");
 }
 
+static void test_levels(void)
+{
+    static const struct {
+        uint16_t number;
+        uint8_t n, lo, hi;
+    } cases[] = {
+        {1, 3, 2, 4}, {5, 3, 2, 4}, {6, 4, 3, 6}, {15, 4, 3, 6},
+        {16, 5, 5, 8}, {30, 5, 5, 8}, {31, 6, 7, 10}, {999, 6, 7, 10},
+    };
+    unsigned i;
+    for (i = 0; i < sizeof cases / sizeof cases[0]; i++) {
+        Level l;
+        level_for(cases[i].number, &l);
+        CHECK(l.n == cases[i].n && l.lo == cases[i].lo && l.hi == cases[i].hi, "level %d", cases[i].number);
+    }
+}
+
+static void test_records(void)
+{
+    uint16_t top[RECORD_COUNT] = {0, 0, 0};
+    CHECK(records_add(top, 0) == RECORD_NONE, "zero is not a record");
+    CHECK(records_add(top, 5) == 0, "first record");
+    CHECK(records_add(top, 3) == 1, "second");
+    CHECK(records_add(top, 9) == 0, "new best");
+    CHECK(top[0] == 9 && top[1] == 5 && top[2] == 3, "order %d %d %d", top[0], top[1], top[2]);
+    CHECK(records_add(top, 3) == RECORD_NONE, "tie with 3rd does not enter");
+    CHECK(records_add(top, 4) == 2, "third");
+    CHECK(top[0] == 9 && top[1] == 5 && top[2] == 4, "order after third");
+}
+
 int main(void)
 {
     srand(12345);
@@ -247,6 +278,8 @@ int main(void)
     test_generate();
     test_stages();
     test_progress();
+    test_levels();
+    test_records();
     if (failures) {
         printf("%d failure(s)\n", failures);
         return 1;
