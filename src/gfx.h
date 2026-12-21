@@ -19,9 +19,12 @@ void gfx_clear(void);
 void gfx_text(uint8_t x, uint8_t y, const char *s, uint8_t pal);
 /* 右寄せで width 桁の数を書く。 */
 void gfx_number(uint8_t x, uint8_t y, uint16_t value, uint8_t width, uint8_t pal);
-/* 盤を描く。target が NULL なら画面の真ん中に、NULL でなければ盤を左に寄せ、
-   右に目標の模様を小さく（1マス1タイルで）描く。 */
+/* 盤を左に寄せて描き、右に GOAL として目標を小さく（1マス1タイルで）描く。
+   target が NULL（どの色でもよいので全マス同じ色に）なら、1色の小さな盤と ANY を描く。
+   色は gfx_goal_any で変える。 */
 void gfx_board_draw(const Board *b, const Board *target);
+/* target が NULL のときの GOAL の小さな盤を、全部 color で塗り直す。 */
+void gfx_goal_any(uint8_t color);
 /* (x, y) を押すと色が変わるマス（そこと上下左右）の真ん中に、次の色の丸を出す。
    前に出していた丸は消す。 */
 void gfx_preview(uint8_t x, uint8_t y);

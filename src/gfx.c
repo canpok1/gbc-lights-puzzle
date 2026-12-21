@@ -137,27 +137,59 @@ static void cross_tiles(uint8_t x, uint8_t y, uint8_t preview)
     }
 }
 
-static void draw_target(const Board *t)
+/* 右の目標の小さな盤の左上（タイル位置）。 */
+static uint8_t goal_x(void)
 {
-    uint8_t n = t->n;
-    uint8_t tx = SCREEN_W - 1 - n;            /* 右端から1タイル空ける */
-    uint8_t ty = board_y + (n * 2 - n) / 2;   /* 盤と縦の真ん中をそろえる */
+    return SCREEN_W - 1 - board_n;              /* 右端から1タイル空ける */
+}
+
+static uint8_t goal_y(void)
+{
+    return board_y + (board_n * 2 - board_n) / 2;  /* 盤と縦の真ん中をそろえる */
+}
+
+/* 目標の小さな盤の色を塗る。t が NULL なら全部 any_color にする。 */
+static void goal_colors(const Board *t, uint8_t any_color)
+{
+    uint8_t n = board_n;
+    uint8_t tx = goal_x();
+    uint8_t ty = goal_y();
     uint8_t x, y;
     uint8_t pals[BOARD_MAX_N];
+    VBK_REG = VBK_ATTRIBUTES;
+    for (y = 0; y != n; y++) {
+        for (x = 0; x != n; x++) {
+            pals[x] = PAL_CELL + (t != NULL ? t->cell[y * n + x] : any_color);
+        }
+        set_bkg_tiles(tx, ty + y, n, 1, pals);
+    }
+    VBK_REG = VBK_TILES;
+}
+
+static void draw_goal(const Board *t)
+{
+    uint8_t n = board_n;
+    uint8_t tx = goal_x();
+    uint8_t ty = goal_y();
+    uint8_t x, y;
     uint8_t tiles[BOARD_MAX_N];
     gfx_text(tx + n / 2 - 2, ty - 1, "GOAL", PAL_ACCENT);
+    if (t == NULL) {
+        gfx_text(tx + (n - 1) / 2 - 1, ty + n, "ANY", PAL_TEXT);
+    }
     for (x = 0; x != n; x++) {
         tiles[x] = TILE_SWATCH;
     }
+    goal_colors(t, 0);
+    VBK_REG = VBK_TILES;
     for (y = 0; y != n; y++) {
-        for (x = 0; x != n; x++) {
-            pals[x] = PAL_CELL + t->cell[y * n + x];
-        }
-        VBK_REG = VBK_ATTRIBUTES;
-        set_bkg_tiles(tx, ty + y, n, 1, pals);
-        VBK_REG = VBK_TILES;
         set_bkg_tiles(tx, ty + y, n, 1, tiles);
     }
+}
+
+void gfx_goal_any(uint8_t color)
+{
+    goal_colors(NULL, color);
 }
 
 void gfx_board_draw(const Board *b, const Board *target)
@@ -165,8 +197,8 @@ void gfx_board_draw(const Board *b, const Board *target)
     uint8_t n = b->n;
     uint8_t x, y;
     board_n = n;
-    /* 目標の模様があれば、盤を左に寄せる（盤と模様のあいだを空ける） */
-    board_x = target != NULL ? (SCREEN_W - 1 - n - n * 2) / 2 : (SCREEN_W - n * 2) / 2;
+    /* 盤を左に寄せ、右に目標の小さな盤を置く（盤と目標のあいだを空ける） */
+    board_x = (SCREEN_W - 1 - n - n * 2) / 2;
     board_y = BOARD_TOP + (BOARD_ROWS - n * 2) / 2;
     preview_x = 0xFF;
     VBK_REG = VBK_TILES;
@@ -176,9 +208,7 @@ void gfx_board_draw(const Board *b, const Board *target)
         }
     }
     gfx_board_colors(b);
-    if (target != NULL) {
-        draw_target(target);
-    }
+    draw_goal(target);
 }
 
 void gfx_preview(uint8_t x, uint8_t y)
