@@ -8,6 +8,7 @@
 typedef struct {
     const char *title;    /* 1行目に出す面の名前 */
     Board start;          /* 最初の盤 */
+    const Board *target;  /* 目標の模様（模様合わせ）。NULL なら全マス同じ色がゴール */
     uint8_t min_moves;    /* 最短手数 */
     uint8_t allow_undo;   /* B で戻せるか */
     uint8_t move_limit;   /* 押した回数がこれに達して揃わなければ失敗。0 なら制限なし。

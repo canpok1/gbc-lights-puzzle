@@ -48,3 +48,18 @@ uint8_t board_solved(const Board *b)
     }
     return 1;
 }
+
+uint8_t board_equals(const Board *a, const Board *b)
+{
+    uint8_t i;
+    uint8_t count = a->n * a->n;
+    if (a->n != b->n) {
+        return 0;
+    }
+    for (i = 0; i != count; i++) {
+        if (a->cell[i] != b->cell[i]) {
+            return 0;
+        }
+    }
+    return 1;
+}

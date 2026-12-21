@@ -18,4 +18,8 @@
    合計が最小のものを選ぶ。 */
 uint8_t solver_min_moves(const Board *b, uint8_t *presses);
 
+/* 盤 b を target と同じ模様にするのに要る最短の手数を返す（同じ大きさの盤）。
+   解けなければ SOLVER_UNSOLVABLE。presses は solver_min_moves と同じ。 */
+uint8_t solver_min_moves_to(const Board *b, const Board *target, uint8_t *presses);
+
 #endif

@@ -12,13 +12,18 @@ static uint8_t current_slot;  /* 最後に読み書きした場所 */
 
 void save_load(void)
 {
+    static uint8_t raw0[SAVE_SLOT_SIZE];
+    static uint8_t raw1[SAVE_SLOT_SIZE];
     static SaveData slot1;
     uint8_t pick;
     ENABLE_RAM;
     SWITCH_RAM(0);
-    memcpy(&save, SLOT0, sizeof save);
-    memcpy(&slot1, SLOT1, sizeof slot1);
+    memcpy(raw0, SLOT0, SAVE_SLOT_SIZE);
+    memcpy(raw1, SLOT1, SAVE_SLOT_SIZE);
     DISABLE_RAM;
+    /* 版1の中身は版2に直して読む */
+    save_decode(raw0, &save);
+    save_decode(raw1, &slot1);
     pick = save_pick(&save, &slot1);
     if (pick == 1) {
         save = slot1;

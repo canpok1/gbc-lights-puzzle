@@ -86,6 +86,7 @@ static void run_stages(void)
             title[9] = 0;
         }
         cfg.title = title;
+        cfg.target = NULL;
         stage_load(&cfg.start, stage);
         cfg.min_moves = stage_min_moves[stage];
         cfg.allow_undo = 1;
@@ -153,13 +154,19 @@ static void show_result(const char *mode, uint16_t cleared, const uint16_t *reco
     }
 }
 
-/* エンドレス（challenge = 0）と最短チャレンジ（challenge = 1）。
-   エンドレスは最短の3倍の手数、最短チャレンジは最短手数を使い切って揃わなければ終わる。 */
-static void run_endless(uint8_t challenge)
+#define RUN_ENDLESS 0
+#define RUN_CHALLENGE 1
+#define RUN_PATTERN 2
+
+/* エンドレス・最短チャレンジ・模様合わせ。面を続けて解き、クリアした面の数を記録にする。
+   エンドレスと模様合わせは最短の3倍の手数、最短チャレンジは最短手数を使い切って揃わなければ終わる。 */
+static void run_endless(uint8_t kind)
 {
+    static const char *const names[3] = {"ENDLESS", "CHALLENGE", "PATTERN"};
     static char title[16];
-    const char *name = challenge ? "CHALLENGE" : "ENDLESS";
-    uint16_t *records = challenge ? save.challenge : save.endless;
+    static Board target;
+    const char *name = names[kind];
+    uint16_t *records = kind == RUN_CHALLENGE ? save.challenge : kind == RUN_PATTERN ? save.pattern : save.endless;
     PlayConfig cfg;
     Level level;
     uint16_t moves;
@@ -175,11 +182,17 @@ static void run_endless(uint8_t challenge)
         put_number(title, i + 1, number);
         level_for(number, &level);
         cfg.title = title;
-        cfg.min_moves = puzzle_generate(&cfg.start, level.n, level.lo, level.hi);
-        cfg.allow_undo = !challenge;
-        cfg.move_limit = challenge ? cfg.min_moves : cfg.min_moves * 3;
+        if (kind == RUN_PATTERN) {
+            cfg.min_moves = puzzle_generate_pattern(&cfg.start, &target, level.n, level.lo, level.hi);
+            cfg.target = &target;
+        } else {
+            cfg.min_moves = puzzle_generate(&cfg.start, level.n, level.lo, level.hi);
+            cfg.target = NULL;
+        }
+        cfg.allow_undo = kind != RUN_CHALLENGE;
+        cfg.move_limit = kind == RUN_CHALLENGE ? cfg.min_moves : cfg.min_moves * 3;
         result = play_run(&cfg, &moves);
-        if (result == PLAY_CLEAR && (!challenge || moves == cfg.min_moves)) {
+        if (result == PLAY_CLEAR && (kind != RUN_CHALLENGE || moves == cfg.min_moves)) {
             number++;
             continue;
         }
@@ -210,6 +223,8 @@ static void title_screen(void)
     gfx_number(13, 10, save.endless[0], 4, PAL_TEXT);
     gfx_text(3, 11, "CHALLENGE", PAL_TEXT);
     gfx_number(13, 11, save.challenge[0], 4, PAL_TEXT);
+    gfx_text(3, 12, "PATTERN", PAL_TEXT);
+    gfx_number(13, 12, save.pattern[0], 4, PAL_TEXT);
     gfx_text(5, 14, "PRESS START", PAL_TEXT);
     gfx_text(0, 17, VERSION, PAL_TEXT);
     input_reset();
@@ -222,7 +237,7 @@ static void title_screen(void)
 
 void main(void)
 {
-    static const char *const modes[] = {"STAGE", "ENDLESS", "CHALLENGE"};
+    static const char *const modes[] = {"STAGE", "ENDLESS", "CHALLENGE", "PATTERN"};
     uint8_t mode = 0;
 
     cpu_fast();
@@ -233,14 +248,14 @@ void main(void)
 
     title_screen();
     for (;;) {
-        mode = menu_choose("LIGHTS PUZZLE", modes, 3, mode, 1);
+        mode = menu_choose("LIGHTS PUZZLE", modes, 4, mode, 1);
         if (mode == MENU_BACK) {
             mode = 0;
             title_screen();
         } else if (mode == 0) {
             run_stages();
         } else {
-            run_endless(mode == 2);
+            run_endless(mode - 1);
         }
     }
 }
