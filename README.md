@@ -15,6 +15,17 @@ make test                  # 盤と最短手数の計算を、パソコンの C 
 
 ROM はリポジトリに入れない。CI（GitHub Actions）の成果物 `lights-gbc` からも取れる。
 
+`make VERSION=v0.1.0` のように版を渡すと、タイトル画面の左下に出る（省略すると `DEV`）。版を変えたら `make clean` してから作る。
+
+## リリース
+
+GitHub の [Releases](https://github.com/canpok1/gbc-lights-puzzle/releases) から `lights-puzzle-<版>.gbc` をダウンロードすれば、すぐに遊べる。
+
+リリースするには、`v*` 形式のタグ（`v0.1.0` など）を push するか、GitHub のリリースの画面で新しいタグを作ってリリースする。どちらでもタグが push されるので、`release.yml` がテストを通してから ROM を作り、Release に添付する。
+
+- タグの push で Release が無ければ、遊び方（`.github/release-notes.md`）と前のタグからの PR の一覧を本文にして作る
+- 画面で先に Release を作ったときは、その Release に ROM を添付するだけで、本文は書き換えない
+
 ## 動かす
 
 GBC に対応したエミュレータで `build/lights.gbc` を開く。[game-emulator](https://github.com/canpok1/game-emulator) なら次のとおり。

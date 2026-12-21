@@ -9,7 +9,11 @@ OBJS = $(patsubst src/%.c,build/%.o,$(SRCS))
 # -Wm-yC: GBC 専用（ヘッダ $0143 = $C0）
 # -Wm-yt0x1B -Wm-ya1: MBC5＋RAM＋電池、RAM 1 バンク（8KB）
 # -Wm-yn: ヘッダのタイトル
-LCCFLAGS = -Wa-l -Wl-m
+# タイトル画面に出す版。リリースではタグ（v0.1.0 など）を渡す。画面のフォントは大文字だけなので大文字にする
+VERSION ?= dev
+VERSION_UPPER = $(shell echo '$(VERSION)' | tr '[:lower:]' '[:upper:]')
+
+LCCFLAGS = -Wa-l -Wl-m -DVERSION_NAME=$(VERSION_UPPER)
 LINKFLAGS = -Wm-yC -Wm-yt0x1B -Wm-ya1 -Wm-yn"LIGHTS3"
 
 # パソコンで動かすテストに入れる、GB に依存しないファイル

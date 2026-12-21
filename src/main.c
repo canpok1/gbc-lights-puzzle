@@ -12,6 +12,14 @@
 #include "sound.h"
 #include "stages.h"
 
+/* 版の名前は make が VERSION_NAME で渡す（引用符を付けずに渡し、ここで文字列にする） */
+#ifndef VERSION_NAME
+#define VERSION_NAME DEV
+#endif
+#define STRINGIFY_(x) #x
+#define STRINGIFY(x) STRINGIFY_(x)
+#define VERSION STRINGIFY(VERSION_NAME)
+
 
 static void run_stages(void)
 {
@@ -150,6 +158,7 @@ static void title_screen(void)
     gfx_text(3, 11, "CHALLENGE", PAL_TEXT);
     gfx_number(13, 11, save.challenge[0], 4, PAL_TEXT);
     gfx_text(5, 14, "PRESS START", PAL_TEXT);
+    gfx_text(0, 17, VERSION, PAL_TEXT);
     input_reset();
     while ((input_update() & (J_START | J_A)) == 0) {
         wait_vbl_done();
