@@ -10,7 +10,8 @@ typedef struct {
     Board start;          /* 最初の盤 */
     uint8_t min_moves;    /* 最短手数 */
     uint8_t allow_undo;   /* B で戻せるか */
-    uint8_t move_limit;   /* この手数を超えたら失敗。0 なら制限なし */
+    uint8_t move_limit;   /* 押した回数がこれに達して揃わなければ失敗。0 なら制限なし。
+                             B で戻しても START でやり直しても、押した回数は減らない */
 } PlayConfig;
 
 #define PLAY_CLEAR 0   /* 揃えた */
