@@ -1,1 +1,40 @@
 # gbc-lights-puzzle
+
+AI に遊ばせるための、ゲームボーイカラー専用（ヘッダ $C0）の色合わせパズル。マスを押すとそのマスと上下左右の色が 赤→緑→青 と進み、全マスを同じ色にすればクリア。
+
+ルールは [docs/rules.md](docs/rules.md)。
+
+## 作る
+
+[GBDK-2020](https://github.com/gbdk-2020/gbdk-2020) 4.5.0 で作る。リリースの `gbdk-linux64.tar.gz`（macOS は `gbdk-macos-*.tar.gz`）を展開し、その場所を `GBDK_HOME` に渡す。
+
+```bash
+make GBDK_HOME=/opt/gbdk   # build/lights.gbc ができる
+make test                  # 盤と最短手数の計算を、パソコンの C コンパイラで確かめる
+```
+
+ROM はリポジトリに入れない。CI（GitHub Actions）の成果物 `lights-gbc` からも取れる。
+
+## 動かす
+
+GBC に対応したエミュレータで `build/lights.gbc` を開く。[game-emulator](https://github.com/canpok1/game-emulator) なら次のとおり。
+
+```bash
+game-emulator build/lights.gbc
+game-emulator headless -stop-frame 120 -screenshot-frames 120 -screenshot-dir . build/lights.gbc
+```
+
+## ファイル
+
+| ファイル | 中身 |
+|---|---|
+| `src/board.c` | 盤と、押したときの色の変わり方 |
+| `src/solver.c` | 最短手数の計算（mod 3 の連立方程式） |
+| `src/puzzle.c` | ランダムな面を作る |
+| `src/play.c` | 1面を遊ぶ画面 |
+| `src/gfx.c` `src/tiles.c` `src/font.c` | 画面の描き方とタイルの絵・フォント（どれも自作） |
+| `tests/test_logic.c` | GB に依存しない部分のテスト |
+
+## ライセンス
+
+GBDK-2020 のライブラリは GPLv2 にリンク例外が付いたもので、作った ROM に GPL はかからない。

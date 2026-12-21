@@ -1,0 +1,215 @@
+/* 盤と最短手数の計算をパソコンの C コンパイラで確かめるテスト。
+   make test で動かす。 */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "../src/board.h"
+#include "../src/solver.h"
+#include "../src/puzzle.h"
+#include "../src/rng.h"
+
+static int failures = 0;
+
+#define CHECK(cond, ...)                                     \
+    do {                                                     \
+        if (!(cond)) {                                       \
+            failures++;                                      \
+            printf("FAIL %s:%d: ", __FILE__, __LINE__);      \
+            printf(__VA_ARGS__);                             \
+            printf("\n");                                    \
+        }                                                    \
+    } while (0)
+
+static void test_press(void)
+{
+    Board b;
+    board_fill(&b, 3, COLOR_RED);
+    board_press(&b, 0, 0, 1);
+    /* 左上を押すと、左上・右・下の3マスが緑になる */
+    CHECK(b.cell[0] == COLOR_GREEN && b.cell[1] == COLOR_GREEN && b.cell[3] == COLOR_GREEN, "corner press");
+    CHECK(b.cell[2] == COLOR_RED && b.cell[4] == COLOR_RED, "corner press leaves others");
+    board_press(&b, 1, 1, 1);
+    CHECK(b.cell[4] == COLOR_GREEN && b.cell[1] == COLOR_BLUE && b.cell[3] == COLOR_BLUE, "center press");
+    board_press(&b, 1, 1, 2);
+    board_press(&b, 0, 0, 2);
+    CHECK(board_solved(&b) && b.cell[0] == COLOR_RED, "undo by pressing twice more");
+    board_fill(&b, 6, COLOR_BLUE);
+    board_press(&b, 5, 5, 1);
+    CHECK(b.cell[35] == COLOR_RED && b.cell[34] == COLOR_RED && b.cell[29] == COLOR_RED, "bottom-right press");
+    CHECK(!board_solved(&b), "not solved after press");
+}
+
+/* 解が本当に盤を揃えるか */
+static void check_presses_solve(const Board *b, const uint8_t *p, uint8_t moves, const char *label)
+{
+    Board t = *b;
+    uint8_t x, y, sum = 0;
+    for (y = 0; y < b->n; y++) {
+        for (x = 0; x < b->n; x++) {
+            uint8_t v = p[y * b->n + x];
+            CHECK(v <= 2, "%s: press count %d", label, v);
+            sum += v;
+            board_press(&t, x, y, v);
+        }
+    }
+    CHECK(board_solved(&t), "%s: presses do not solve", label);
+    CHECK(sum == moves, "%s: presses sum %d != moves %d", label, sum, moves);
+}
+
+/* 3×3 は全 3^9 通りの盤を、揃った盤からの幅優先探索の手数と比べる。
+   幅優先探索は揃った盤から逆向きにたどる（1回押すのを戻す＝2回押す）。 */
+static void test_3x3_exhaustive(void)
+{
+    enum { STATES = 19683 };
+    static uint8_t dist[STATES];
+    static int queue[STATES];
+    static const int pow3[9] = {1, 3, 9, 27, 81, 243, 729, 2187, 6561};
+    int head = 0, tail = 0, s, i;
+    memset(dist, 0xFF, sizeof dist);
+    for (i = 0; i < 3; i++) {
+        s = i * (STATES - 1) / 2; /* 全マス i の盤 */
+        dist[s] = 0;
+        queue[tail++] = s;
+    }
+    while (head < tail) {
+        int cur = queue[head++];
+        int cell;
+        for (cell = 0; cell < 9; cell++) {
+            Board b;
+            int x = cell % 3, y = cell / 3, k, next = 0;
+            b.n = 3;
+            for (k = 0; k < 9; k++) {
+                b.cell[k] = (cur / pow3[k]) % 3;
+            }
+            board_press(&b, x, y, 2);
+            for (k = 0; k < 9; k++) {
+                next += b.cell[k] * pow3[k];
+            }
+            if (dist[next] == 0xFF) {
+                dist[next] = dist[cur] + 1;
+                queue[tail++] = next;
+            }
+        }
+    }
+    for (s = 0; s < STATES; s++) {
+        Board b;
+        uint8_t p[BOARD_MAX_CELLS];
+        uint8_t moves;
+        int k;
+        b.n = 3;
+        for (k = 0; k < 9; k++) {
+            b.cell[k] = (s / pow3[k]) % 3;
+        }
+        moves = solver_min_moves(&b, p);
+        CHECK(moves == dist[s], "3x3 state %d: solver %d, bfs %d", s, moves, dist[s]);
+        if (moves != SOLVER_UNSOLVABLE) {
+            check_presses_solve(&b, p, moves, "3x3");
+        }
+    }
+}
+
+/* depth 手ちょうどで揃えられるか（押すマスの組み合わせを全部試す） */
+static int solvable_in(Board *b, int start, int depth)
+{
+    int cell, cells = b->n * b->n;
+    if (depth == 0) {
+        return board_solved(b);
+    }
+    for (cell = start; cell < cells; cell++) {
+        int x = cell % b->n, y = cell / b->n, times;
+        for (times = 1; times <= 2 && times <= depth; times++) {
+            int ok;
+            board_press(b, x, y, times);
+            ok = solvable_in(b, cell + 1, depth - times);
+            board_press(b, x, y, 3 - times);
+            if (ok) {
+                return 1;
+            }
+        }
+    }
+    return 0;
+}
+
+/* 4×4〜6×6 はランダムに崩した盤で、解が揃うこと、崩した手数以下であること、
+   それより少ない手数では揃わないことを確かめる */
+static void test_random(uint8_t n, int scramble_max, int trials)
+{
+    int trial;
+    char label[16];
+    snprintf(label, sizeof label, "%dx%d", n, n);
+    for (trial = 0; trial < trials; trial++) {
+        Board b;
+        uint8_t p[BOARD_MAX_CELLS];
+        uint8_t moves;
+        int k, scramble = 1 + rand() % scramble_max, d;
+        board_fill(&b, n, rand() % 3);
+        /* 1回押すのを戻す（2回押す）ことで崩すと、scramble 手以内で揃えられる */
+        for (k = 0; k < scramble; k++) {
+            board_press(&b, rand() % n, rand() % n, 2);
+        }
+        moves = solver_min_moves(&b, p);
+        CHECK(moves <= scramble, "%s: moves %d > scramble %d", label, moves, scramble);
+        if (moves == SOLVER_UNSOLVABLE) {
+            continue;
+        }
+        check_presses_solve(&b, p, moves, label);
+        for (d = 0; d < moves; d++) {
+            CHECK(!solvable_in(&b, 0, d), "%s: solvable in %d < %d", label, d, moves);
+        }
+    }
+}
+
+/* 4×4 と 5×5 には解けない盤がある（決まらない変数がある＝A が正則でない） */
+static void test_unsolvable(void)
+{
+    Board b;
+    int found = 0, trial;
+    for (trial = 0; trial < 200 && !found; trial++) {
+        int k;
+        b.n = 4;
+        for (k = 0; k < 16; k++) {
+            b.cell[k] = rand() % 3;
+        }
+        if (solver_min_moves(&b, NULL) == SOLVER_UNSOLVABLE) {
+            found = 1;
+        }
+    }
+    CHECK(found, "4x4: expected some unsolvable boards");
+}
+
+/* ランダムな面が指定の最短手数の範囲に入るか */
+static void test_generate(void)
+{
+    static const uint8_t lo[] = {2, 3, 5, 7};
+    static const uint8_t hi[] = {4, 6, 8, 10};
+    uint8_t n;
+    int trial;
+    rng_seed(1);
+    for (n = 3; n <= 6; n++) {
+        for (trial = 0; trial < 200; trial++) {
+            Board b;
+            uint8_t moves = puzzle_generate(&b, n, lo[n - 3], hi[n - 3]);
+            CHECK(moves >= lo[n - 3] && moves <= hi[n - 3], "%dx%d: generated %d", n, n, moves);
+            CHECK(solver_min_moves(&b, NULL) == moves, "%dx%d: min mismatch", n, n);
+            CHECK(!board_solved(&b), "%dx%d: generated solved board", n, n);
+        }
+    }
+}
+
+int main(void)
+{
+    srand(12345);
+    test_press();
+    test_3x3_exhaustive();
+    test_random(4, 6, 300);
+    test_random(5, 6, 200);
+    test_random(6, 5, 100);
+    test_unsolvable();
+    test_generate();
+    if (failures) {
+        printf("%d failure(s)\n", failures);
+        return 1;
+    }
+    printf("ok\n");
+    return 0;
+}

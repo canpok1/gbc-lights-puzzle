@@ -1,0 +1,23 @@
+#ifndef PLAY_H
+#define PLAY_H
+
+#include <stdint.h>
+#include "board.h"
+
+/* 1面を遊ぶ画面の設定。 */
+typedef struct {
+    const char *title;    /* 1行目に出す面の名前 */
+    Board start;          /* 最初の盤 */
+    uint8_t min_moves;    /* 最短手数 */
+    uint8_t allow_undo;   /* B で戻せるか */
+    uint8_t move_limit;   /* この手数を超えたら失敗。0 なら制限なし */
+} PlayConfig;
+
+#define PLAY_CLEAR 0   /* 揃えた */
+#define PLAY_FAIL 1    /* 手数の制限を超えた */
+#define PLAY_QUIT 2    /* SELECT でやめた */
+
+/* 面を遊び、結果を返す。moves に使った手数を書く。 */
+uint8_t play_run(const PlayConfig *cfg, uint16_t *moves);
+
+#endif

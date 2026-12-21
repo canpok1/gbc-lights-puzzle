@@ -1,0 +1,124 @@
+#include <gb/gb.h>
+#include "play.h"
+#include "gfx.h"
+#include "input.h"
+
+#define MSG_ROW 16
+#define HELP_ROW 17
+#define MOVES_MAX 999
+
+static Board board;
+/* 押したマスの番号。256 個の輪にして、古いものから上書きする。 */
+static uint8_t history[256];
+static uint8_t history_top;    /* 次に書く位置 */
+static uint8_t history_count;  /* 戻せる数（最大 255） */
+static uint8_t cursor_x;
+static uint8_t cursor_y;
+
+static void draw_moves(uint16_t moves)
+{
+    gfx_number(7, 1, moves, 3, PAL_TEXT);
+}
+
+static void restart(const PlayConfig *cfg, uint16_t *moves)
+{
+    board = cfg->start;
+    history_top = 0;
+    history_count = 0;
+    *moves = 0;
+    gfx_board_colors(&board);
+    draw_moves(0);
+}
+
+static void wait_a(void)
+{
+    input_reset();
+    while ((input_update() & J_A) == 0) {
+        wait_vbl_done();
+    }
+}
+
+uint8_t play_run(const PlayConfig *cfg, uint16_t *moves)
+{
+    uint8_t n = cfg->start.n;
+    uint8_t keys;
+
+    gfx_clear();
+    gfx_text(1, 0, cfg->title, PAL_ACCENT);
+    gfx_text(1, 1, "MOVES", PAL_TEXT);
+    gfx_text(12, 1, "MIN", PAL_TEXT);
+    gfx_number(16, 1, cfg->min_moves, 3, PAL_TEXT);
+    if (cfg->move_limit != 0) {
+        gfx_text(1, 2, "LIMIT", PAL_TEXT);
+        gfx_number(7, 2, cfg->move_limit, 3, PAL_TEXT);
+    }
+    gfx_text(0, HELP_ROW, cfg->allow_undo ? "A:PUSH B:BACK ST:RST" : "A:PUSH  START:RESET", PAL_TEXT);
+
+    board = cfg->start;
+    gfx_board_draw(&board);
+    restart(cfg, moves);
+    cursor_x = n >> 1;
+    cursor_y = cursor_x;
+    gfx_cursor(cursor_x, cursor_y);
+    input_reset();
+
+    for (;;) {
+        wait_vbl_done();
+        keys = input_update();
+
+        if (keys & J_SELECT) {
+            return PLAY_QUIT;
+        }
+        if ((keys & J_LEFT) && cursor_x != 0) {
+            cursor_x--;
+        }
+        if ((keys & J_RIGHT) && cursor_x + 1 != n) {
+            cursor_x++;
+        }
+        if ((keys & J_UP) && cursor_y != 0) {
+            cursor_y--;
+        }
+        if ((keys & J_DOWN) && cursor_y + 1 != n) {
+            cursor_y++;
+        }
+        gfx_cursor(cursor_x, cursor_y);
+
+        if (keys & J_START) {
+            restart(cfg, moves);
+        } else if (keys & J_A) {
+            board_press(&board, cursor_x, cursor_y, 1);
+            history[history_top++] = cursor_y * n + cursor_x;
+            if (history_count != 255) {
+                history_count++;
+            }
+            if (*moves != MOVES_MAX) {
+                (*moves)++;
+            }
+            gfx_board_colors(&board);
+            draw_moves(*moves);
+            if (board_solved(&board)) {
+                gfx_cursor_hide();
+                if (*moves <= cfg->min_moves) {
+                    gfx_text(2, MSG_ROW, "PERFECT!  A:NEXT", PAL_ACCENT);
+                } else {
+                    gfx_text(2, MSG_ROW, "CLEAR!    A:NEXT", PAL_TEXT);
+                }
+                wait_a();
+                return PLAY_CLEAR;
+            }
+            if (cfg->move_limit != 0 && *moves >= cfg->move_limit) {
+                gfx_cursor_hide();
+                gfx_text(2, MSG_ROW, "OVER!     A:NEXT", PAL_ACCENT);
+                wait_a();
+                return PLAY_FAIL;
+            }
+        } else if ((keys & J_B) && cfg->allow_undo && history_count != 0) {
+            uint8_t i = history[--history_top];
+            history_count--;
+            board_press(&board, i % n, i / n, 2);
+            (*moves)--;
+            gfx_board_colors(&board);
+            draw_moves(*moves);
+        }
+    }
+}
